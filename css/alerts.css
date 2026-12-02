@@ -1,0 +1,66 @@
+/* ───────────── Alerts (panel + notification popover) ───────────── */
+.alert-list { display: grid; }
+
+.alert-item {
+    display: grid;
+    grid-template-columns: 40px 1fr auto;
+    align-items: start;
+    gap: var(--sp-3);
+    padding: var(--sp-4) 0;
+    border-top: 1px solid var(--line);
+    transition: opacity .3s var(--ease);
+}
+
+.alert-item:first-child { border-top: 0; padding-top: 0; }
+.alert-item.is-seen { opacity: .55; }
+
+.alert-badge {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+}
+
+.alert-badge.warning { color: var(--amber); background: var(--amber-soft); }
+.alert-badge.info { color: var(--brand); background: var(--brand-soft); }
+.alert-badge.critical { color: var(--red); background: var(--red-soft); }
+
+.alert-main { min-width: 0; }
+
+.alert-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.alert-description { margin-top: var(--sp-1); color: var(--ink-2); font-size: 14px; }
+.alert-time { display: block; margin-top: var(--sp-2); color: var(--muted); font-size: 12px; }
+
+.empty-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-8) var(--sp-4);
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+.empty-state svg { color: var(--teal); }
+
+/* compact version inside popover */
+.popover-list .alert-item {
+    padding: var(--sp-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.popover-list .alert-item:first-child { padding-top: var(--sp-3); }
+.popover-list .alert-item:hover { background: var(--surface-3); }
+.popover-list .alert-badge { width: 34px; height: 34px; }
+.popover-list .alert-item { grid-template-columns: 34px 1fr; }

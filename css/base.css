@@ -1,0 +1,182 @@
+/* ───────────── Design tokens ───────────── */
+:root {
+    color-scheme: light;
+    --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+    /* surfaces & text */
+    --bg: #f3f5fa;
+    --surface: #ffffff;
+    --surface-2: #f7f9fc;
+    --surface-3: #eef2f8;
+    --ink: #0e1a33;
+    --ink-2: #3f4d66;
+    --muted: #5f6d84;
+    --line: #e3e8f1;
+    --line-strong: #cfd8e6;
+
+    /* brand & status */
+    --brand: #3b6cf4;
+    --brand-ink: #2c54cc;
+    --brand-soft: #e9efff;
+    --teal: #0c9a7f;
+    --teal-soft: #e2f5f0;
+    --amber: #c98310;
+    --amber-soft: #fff3da;
+    --orange: #dd5f28;
+    --orange-soft: #ffeee5;
+    --red: #d64040;
+    --red-soft: #fdeaea;
+
+    /* chart colours (read by canvas code) */
+    --chart-rain: #4b78f5;
+    --chart-flow: #25b698;
+    --chart-grid: #ebeff6;
+    --chart-axis: #7d8a9f;
+    --chart-hover: rgba(59, 108, 244, .08);
+
+    /* spacing scale — use these everywhere */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+    --sp-10: 40px;
+    --gap: 24px;
+    --gutter: clamp(16px, 4vw, 32px);
+    --topbar-h: 68px;
+
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow-sm: 0 1px 2px rgba(20, 35, 70, .05);
+    --shadow-md: 0 6px 20px rgba(20, 35, 70, .07);
+    --shadow-lg: 0 16px 40px rgba(20, 35, 70, .14);
+    --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --surface: #121b2e;
+    --surface-2: #17223a;
+    --surface-3: #1d2a45;
+    --ink: #eaf0fb;
+    --ink-2: #c0cbdf;
+    --muted: #93a2bb;
+    --line: #243350;
+    --line-strong: #334565;
+    --brand: #6b92ff;
+    --brand-ink: #9bb5ff;
+    --brand-soft: #1b2b52;
+    --teal: #38c9a9;
+    --teal-soft: #11332f;
+    --amber: #eab04a;
+    --amber-soft: #38290f;
+    --orange: #f58a58;
+    --orange-soft: #3a1f12;
+    --red: #f07272;
+    --red-soft: #3b1819;
+    --chart-rain: #6f93ff;
+    --chart-flow: #3fcfb0;
+    --chart-grid: #1f2c46;
+    --chart-axis: #8a99b3;
+    --chart-hover: rgba(111, 147, 255, .12);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, .3);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, .5);
+}
+
+/* ───────────── Reset & typography ───────────── */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--topbar-h) + var(--sp-4));
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s var(--ease), color .25s var(--ease);
+}
+
+h1, h2, h3, p {
+    margin: 0;
+}
+
+h1, h2, h3, .num {
+    font-family: var(--font-display);
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+button, select, input {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.container {
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.skip-link {
+    position: absolute;
+    left: var(--sp-4);
+    top: -60px;
+    z-index: 100;
+    padding: var(--sp-2) var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+}
+
+.skip-link:focus {
+    top: var(--sp-3);
+}

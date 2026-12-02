@@ -1,0 +1,82 @@
+/* ───────────── Precipitation meter ───────────── */
+.meter-panel { --zone: var(--teal); --zone-soft: var(--teal-soft); }
+.meter-panel[data-zone="moderate"] { --zone: var(--amber); --zone-soft: var(--amber-soft); }
+.meter-panel[data-zone="high"] { --zone: var(--red); --zone-soft: var(--red-soft); }
+
+.meter-area {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding-block: var(--sp-2) var(--sp-4);
+}
+
+.meter {
+    position: relative;
+    width: 100%;
+    max-width: 260px;
+    aspect-ratio: 200 / 150;
+}
+
+.meter svg { width: 100%; height: 100%; overflow: visible; }
+
+.meter-bg,
+.meter-fill {
+    fill: none;
+    stroke-width: 14;
+    stroke-linecap: round;
+}
+
+.meter-bg { stroke: var(--surface-3); }
+.meter-fill { stroke: var(--zone); transition: stroke .3s; }
+.meter-knob { fill: var(--surface); stroke: var(--zone); stroke-width: 4; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .2)); }
+.meter-tick { stroke: var(--line-strong); stroke-width: 2; stroke-linecap: round; }
+
+.meter-content {
+    position: absolute;
+    inset: auto 0 6px;
+    text-align: center;
+}
+
+.meter-value {
+    font-family: var(--font-display);
+    font-size: 44px;
+    font-weight: 800;
+    letter-spacing: -1.8px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.meter-unit { color: var(--muted); font-family: var(--font-body); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.meter-caption { margin-top: var(--sp-2); color: var(--muted); font-size: 13px; }
+
+.meter-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: var(--sp-2);
+    padding-inline: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.meter-status {
+    display: flex;
+    justify-content: center;
+    margin-bottom: var(--sp-4);
+}
+
+.meter-status .tag { color: var(--zone); background: var(--zone-soft); }
+.meter-status .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+.detail-list { border-top: 1px solid var(--line); }
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding-top: var(--sp-3);
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.detail-row:first-child { padding-top: var(--sp-4); }
+.detail-row strong { color: var(--ink); font-weight: 600; }

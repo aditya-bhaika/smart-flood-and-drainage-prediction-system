@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f5fa">
+    <title>Current — Flood &amp; Drainage Monitor</title>
+
+    <!-- Fonts: Inter (body) + Plus Jakarta Sans (headings & numbers) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+
+    <!-- Apply saved/system theme before first paint (no flash) -->
+    <script>
+        try {
+            var t = localStorage.getItem("current-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.theme = t;
+        } catch (e) {}
+    </script>
+
+    <!-- Styles (order matters: base → layout → components → responsive) -->
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/panels.css">
+    <link rel="stylesheet" href="css/metrics.css">
+    <link rel="stylesheet" href="css/chart.css">
+    <link rel="stylesheet" href="css/meter.css">
+    <link rel="stylesheet" href="css/alerts.css">
+    <link rel="stylesheet" href="css/systems.css">
+    <link rel="stylesheet" href="css/utilities.css">
+    <link rel="stylesheet" href="css/responsive.css">
+</head>
+
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- ═════════ NAVBAR ═════════ -->
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a class="brand" href="#overview" aria-label="Current — dashboard home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 3.2C9.4 7 6.1 10.1 6.1 14.3a5.9 5.9 0 0 0 11.8 0C17.9 10.1 14.6 7 12 3.2Z" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M9.3 15.1c.2 1.5 1.2 2.4 2.6 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                </span>
+                <span class="brand-text"><span class="brand-name">current</span><span class="brand-caption">Water intelligence</span></span>
+            </a>
+
+            <nav class="nav-links" id="nav-links" aria-label="Main navigation">
+                <a class="active" href="#overview">Overview</a>
+                <a href="#rainfall">Rainfall</a>
+                <a href="#drainage">Drainage</a>
+                <a href="#forecast">Forecast</a>
+                <a href="#alerts">Alerts <span class="nav-badge" id="nav-alert-count" hidden></span></a>
+                <a href="#data-sources">Data sources</a>
+            </nav>
+
+            <div class="top-actions">
+                <span class="status-pill" id="status-pill"><span class="live-dot"></span>System online</span>
+
+                <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle theme">
+                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                    </svg>
+                </button>
+
+                <div class="popover-wrap">
+                    <button class="icon-button" id="notification-button" type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="notif-popover">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span class="bell-badge" id="bell-badge" hidden></span>
+                    </button>
+                    <div class="popover" id="notif-popover" role="dialog" aria-label="Notifications">
+                        <div class="popover-head">
+                            <h2>Notifications</h2>
+                            <button class="btn btn-ghost btn-sm" id="notif-mark-read" type="button">Mark all as seen</button>
+                        </div>
+                        <div class="popover-list" id="notif-list"></div>
+                        <div class="popover-foot"><a class="btn btn-ghost btn-sm" href="#alerts" id="notif-view-all">View all alerts →</a></div>
+                    </div>
+                </div>
+
+                <span class="avatar" role="img" aria-label="Demo user">DM</span>
+
+                <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" id="main">
+        <div class="stack">
+
+            <!-- ═════════ OVERVIEW ═════════ -->
+            <section id="overview" class="stack" aria-labelledby="page-title">
+                <div class="page-heading">
+                    <div>
+                        <div class="eyebrow">Monitoring overview</div>
+                        <h1 id="page-title">Flood &amp; drainage dashboard</h1>
+                        <p class="subtitle">A clear view of rainfall conditions and drainage health in your area.</p>
+                    </div>
+                    <div class="heading-actions">
+                        <label class="sr-only" for="location-select">Monitoring location</label>
+                        <select class="select" id="location-select">
+                            <option value="station-01">North District · Station 01</option>
+                            <option value="station-02">Riverside · Station 02</option>
+                            <option value="station-03">Central Ward · Station 03</option>
+                        </select>
+                        <button class="switch" id="auto-refresh" type="button" role="switch" aria-checked="false">
+                            Auto-refresh <span class="switch-track" aria-hidden="true"></span>
+                        </button>
+                        <button class="btn btn-primary" id="refresh-button" type="button">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M20 7v5h-5M4.7 16a8 8 0 0 0 13.6 2.1L20 16M4 17v-5h5M19.3 8A8 8 0 0 0 5.7 5.9L4 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span>Refresh data</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="banner" id="demo-banner" role="note">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M12 11v5m0-8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                    <span><strong>Demo mode</strong> — sample readings are shown until live sensors and weather data are connected.</span>
+                    <button class="banner-close" id="banner-close" type="button" aria-label="Dismiss notice">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+                    </button>
+                </div>
+
+                <div class="metrics" aria-label="Current conditions">
+                    <a class="card metric-card" href="#rainfall">
+                        <div class="metric-top"><span class="metric-label">Rainfall today</span>
+                            <span class="metric-icon blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3C9.4 6.8 6.5 9.8 6.5 14a5.5 5.5 0 0 0 11 0c0-4.2-2.9-7.2-5.5-11Z" stroke="currentColor" stroke-width="1.7" /><path d="M9.5 15.2c.2 1.3 1 2.1 2.3 2.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></span>
+                        </div>
+                        <div class="metric-value"><span id="rainfall-value">0.0</span><span class="metric-unit">mm</span></div>
+                        <svg class="sparkline" id="spark-rain" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="area"></path><path class="line"></path></svg>
+                        <div class="metric-foot"><span class="trend" id="rain-trend"></span><span id="rain-trend-label">last 24 hours</span></div>
+                    </a>
+
+                    <a class="card metric-card" href="#drainage">
+                        <div class="metric-top"><span class="metric-label">Drainage capacity</span>
+                            <span class="metric-icon teal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M6 9h12m-9 4h6m-4 4h2m-5 3h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></span>
+                        </div>
+                        <div class="metric-value"><span id="drainage-value">0</span><span class="metric-unit">%</span></div>
+                        <div class="bar" aria-hidden="true"><span id="drainage-bar"></span></div>
+                        <div class="metric-foot"><span class="trend down" id="drain-trend"></span><span>flow capacity available</span></div>
+                    </a>
+
+                    <a class="card metric-card" href="#drainage">
+                        <div class="metric-top"><span class="metric-label">Water level</span>
+                            <span class="metric-icon amber"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6v12h16V6M4 15c2-2 4 2 6 0s4-2 6 0 4 2 4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                        </div>
+                        <div class="metric-value"><span id="water-level-value">0.00</span><span class="metric-unit">m</span></div>
+                        <div class="bar" aria-hidden="true"><span id="water-bar"></span></div>
+                        <div class="metric-foot"><span class="trend neutral" id="water-state">Normal</span><span id="water-depth-label">of channel depth</span></div>
+                    </a>
+
+                    <a class="card metric-card" href="#forecast" id="risk-card" data-level="Low">
+                        <div class="metric-top"><span class="metric-label">Flood risk</span>
+                            <span class="metric-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 3.8 7.5v5.3c0 4.1 3.5 6.9 8.2 8.2 4.7-1.3 8.2-4.1 8.2-8.2V7.5L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="m8.7 12 2.2 2.2 4.5-4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                        </div>
+                        <div class="metric-value"><span id="flood-risk-value">Low</span></div>
+                        <div class="risk-scale" id="risk-scale" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                        <div class="metric-foot"><span id="risk-note">based on current readings</span></div>
+                    </a>
+                </div>
+            </section>
+
+            <!-- ═════════ RAINFALL ═════════ -->
+            <section class="grid-main" aria-label="Rainfall analytics">
+                <article class="card panel" id="rainfall">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Rainfall &amp; drainage flow</h2>
+                            <p class="panel-subtitle">Precipitation measured against drainage outflow</p>
+                        </div>
+                        <div class="segmented" role="group" aria-label="Chart time period">
+                            <button class="period-button" type="button" data-period="24h" aria-pressed="true">24 hours</button>
+                            <button class="period-button" type="button" data-period="7d" aria-pressed="false">7 days</button>
+                            <button class="period-button" type="button" data-period="30d" aria-pressed="false">30 days</button>
+                        </div>
+                    </div>
+                    <div class="chart-toolbar">
+                        <div class="legend" role="group" aria-label="Toggle chart series">
+                            <button class="legend-chip" type="button" data-series="rain" aria-pressed="true"><span class="swatch"></span>Rainfall (mm)</button>
+                            <button class="legend-chip" type="button" data-series="flow" aria-pressed="true"><span class="swatch flow"></span>Drainage flow (L/s)</button>
+                        </div>
+                    </div>
+                    <div class="chart-wrap">
+                        <canvas id="rainfall-chart" tabindex="0" role="img" aria-label="Bar chart showing rainfall and drainage flow"></canvas>
+                        <div class="chart-tooltip" id="chart-tooltip" role="status"></div>
+                    </div>
+                    <div class="chart-summary">
+                        <div><div class="stat-label">Total rainfall</div><div class="stat-value" id="stat-total">–</div></div>
+                        <div><div class="stat-label">Peak interval</div><div class="stat-value" id="stat-peak">–</div></div>
+                        <div><div class="stat-label">Avg. drainage flow</div><div class="stat-value" id="stat-flow">–</div></div>
+                    </div>
+                    <div class="chart-foot">
+                        <span>Source: <span id="chart-source">demo weather &amp; flow readings</span> · <span id="chart-period-label">Last 24 hours</span></span>
+                        <button class="btn btn-sm" id="export-csv" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            Export CSV
+                        </button>
+                    </div>
+                </article>
+
+                <article class="card panel meter-panel" id="meter-panel" data-zone="low">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Precipitation meter</h2>
+                            <p class="panel-subtitle">Accumulated rainfall at this station</p>
+                        </div>
+                    </div>
+                    <div class="meter-area">
+                        <div>
+                            <div class="meter" role="img" aria-label="Precipitation today">
+                                <svg viewBox="0 0 200 150" aria-hidden="true">
+                                    <path class="meter-bg" d="M 28 130 A 72 72 0 0 1 172 130" pathLength="100" />
+                                    <path class="meter-fill" id="meter-fill" d="M 28 130 A 72 72 0 0 1 172 130" pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="meter-knob" id="meter-knob" r="7" cx="28" cy="130" />
+                                </svg>
+                                <div class="meter-content">
+                                    <div class="meter-value"><span id="meter-value">0.0</span><span class="meter-unit"> mm</span></div>
+                                    <div class="meter-caption">Rainfall accumulated today</div>
+                                </div>
+                            </div>
+                            <div class="meter-scale"><span>0 mm</span><span id="meter-max-label">60 mm</span></div>
+                        </div>
+                    </div>
+                    <div class="meter-status"><span class="tag" id="meter-status">Low intensity</span></div>
+                    <div class="detail-list">
+                        <div class="detail-row"><span>Last reading</span><strong id="last-reading">just now</strong></div>
+                        <div class="detail-row"><span>Daily threshold</span><strong id="meter-threshold">60 mm</strong></div>
+                        <div class="detail-row"><span>Threshold used</span><strong id="meter-pct">0%</strong></div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- ═════════ DRAINAGE + FORECAST ═════════ -->
+            <section class="grid-2" aria-label="Drainage and forecast">
+                <article class="card panel" id="drainage">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Drainage network</h2>
+                            <p class="panel-subtitle">Current load on each monitored channel</p>
+                        </div>
+                        <span class="tag tag-ok" id="drain-overall-tag">Healthy</span>
+                    </div>
+                    <div class="overall">
+                        <span class="num" id="drain-overall">–</span>
+                        <p>Overall network capacity currently available across all monitored segments.</p>
+                    </div>
+                    <div class="drain-list" id="drain-list"></div>
+                </article>
+
+                <article class="card panel" id="forecast">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Rain forecast</h2>
+                            <p class="panel-subtitle">Expected rainfall over the next 6 hours</p>
+                        </div>
+                        <span class="tag tag-info" id="forecast-tag">Forecast</span>
+                    </div>
+                    <div class="forecast-chart" id="forecast-chart" role="img" aria-label="Six hour rainfall forecast"></div>
+                    <div class="forecast-note">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.2-9A6 6 0 0 1 18.4 8 4 4 0 0 1 18 16h-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+                        <span id="forecast-summary">Forecast data not connected yet.</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- ═════════ ALERTS + DATA SOURCES ═════════ -->
+            <section class="grid-2 wide-left" aria-label="Alerts and connected systems">
+                <article class="card panel" id="alerts">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Alerts</h2>
+                            <p class="panel-subtitle">Conditions to keep an eye on · <span id="alert-summary">0 active</span></p>
+                        </div>
+                        <button class="btn btn-sm" id="ack-all" type="button">Acknowledge all</button>
+                    </div>
+                    <div class="segmented" role="group" aria-label="Filter alerts" style="align-self:flex-start;margin-bottom:var(--sp-5)">
+                        <button type="button" data-filter="all" aria-pressed="true">All</button>
+                        <button type="button" data-filter="active" aria-pressed="false">Active</button>
+                        <button type="button" data-filter="critical" aria-pressed="false">Critical</button>
+                    </div>
+                    <div class="alert-list" id="alert-list" aria-live="polite"></div>
+                </article>
+
+                <article class="card panel" id="data-sources">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 class="panel-title">Systems &amp; data sources</h2>
+                            <p class="panel-subtitle">Connection status for this monitoring site</p>
+                        </div>
+                    </div>
+                    <div class="systems-list">
+                        <div class="system-row">
+                            <span class="system-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 18a10 10 0 0 1 14 0M8 14a6 6 0 0 1 8 0m-5-3h.01M12 21h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></span>
+                            <div class="system-copy"><div class="system-name">ESP32 rain gauge</div><div class="system-detail">Sensor hardware · integration point ready</div></div>
+                            <span class="tag tag-watch" data-source-tag>Demo</span>
+                        </div>
+                        <div class="system-row">
+                            <span class="system-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.2-9A6 6 0 0 1 18.4 8 4 4 0 0 1 18 16h-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><path d="m9 15 3 3 3-3m-3 3v-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                            <div class="system-copy"><div class="system-name">Weather data provider</div><div class="system-detail">Historical &amp; forecast weather · API adapter ready</div></div>
+                            <span class="tag tag-watch" data-source-tag>Demo</span>
+                        </div>
+                        <div class="system-row">
+                            <span class="system-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3" stroke="currentColor" stroke-width="1.7" /><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7" stroke="currentColor" stroke-width="1.7" /></svg></span>
+                            <div class="system-copy"><div class="system-name">Historical data store</div><div class="system-detail">Weather &amp; drainage observations</div></div>
+                            <span class="tag tag-watch" data-source-tag>Sample</span>
+                        </div>
+                    </div>
+                    <div class="integration-note"><strong>Integration path:</strong> connect the sensor and provider adapters to the shared observation format before replacing demo readings. See <code>docs/ARCHITECTURE.md</code>.</div>
+                </article>
+            </section>
+
+            <footer><span>Current · Flood &amp; Drainage Monitoring</span><span id="footer-updated">Dashboard updated just now · Demo data</span></footer>
+        </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!--
+      Scripts are plain (non-module) so the page also works by double-clicking index.html.
+      Order matters: config → data layer → UI → app bootstrap.
+    -->
+    <script src="js/config.js"></script>
+    <script src="js/data/schema.js"></script>
+    <script src="js/data/demo-data.js"></script>
+    <script src="js/data/api-client.js"></script>
+    <script src="js/data/data-service.js"></script>
+    <script src="js/ui/utils.js"></script>
+    <script src="js/ui/toast.js"></script>
+    <script src="js/ui/theme.js"></script>
+    <script src="js/ui/chart.js"></script>
+    <script src="js/ui/meter.js"></script>
+    <script src="js/ui/metrics.js"></script>
+    <script src="js/ui/alerts.js"></script>
+    <script src="js/ui/panels.js"></script>
+    <script src="js/ui/nav.js"></script>
+    <script src="js/ui/render.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,4 @@
+.env
+data/current.db
+__pycache__/
+.DS_Store
