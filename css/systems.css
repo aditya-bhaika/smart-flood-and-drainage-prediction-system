@@ -82,6 +82,9 @@
 .overall p { color: var(--muted); font-size: 13px; }
 
 /* forecast */
+.fc-col { min-width: 0; font: inherit; color: inherit; background: transparent; }
+.fc-track { height: 100%; }
+.fc-val { white-space: nowrap; }
 .forecast-chart {
     display: grid;
     grid-template-columns: repeat(6, 1fr);

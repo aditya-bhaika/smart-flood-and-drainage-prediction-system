@@ -45,17 +45,23 @@
             el.hidden = !active;
         }
         Current.$("ack-all").disabled = !active;
+        Current.$("notification-button").classList.toggle("has-alerts", active > 0);
+        for (const key of Object.keys(FILTERS)) Current.$(`count-${key}`).textContent = alerts.filter(FILTERS[key]).length;
 
-        const visible = alerts.filter(FILTERS[filter]);
+        // unseen first, then most severe
+        const rank = {critical: 0, warning: 1, info: 2};
+        const ordered = [...alerts].sort((a, b) => Number(!!a.acknowledged) - Number(!!b.acknowledged) || rank[severityOf(a)] - rank[severityOf(b)]);
+        const visible = ordered.filter(FILTERS[filter]);
         Current.$("alert-list").innerHTML = visible.length ? visible.map(a => item(a)).join("") : Current.emptyState(EMPTY[filter]);
 
-        const notif = [...alerts].sort((a, b) => Number(!!a.acknowledged) - Number(!!b.acknowledged)).slice(0, 5);
+        const notif = ordered.slice(0, 5);
         Current.$("notif-list").innerHTML = notif.length ? notif.map(a => item(a, {compact: true})).join("") : Current.emptyState(EMPTY.all);
     };
 
     Current.setAlertFilter = function (next) {
         filter = next;
         document.querySelectorAll("[data-filter]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filter === next)));
+        Current.syncSegmented(document.querySelector("[data-filter]").parentElement);
         Current.renderAlerts(Current.state.data.alerts);
     };
 
@@ -66,5 +72,6 @@
             if (Current.CONFIG.dataMode === "api") Current.api.acknowledgeAlert(a.id).catch(console.error);
         });
         Current.renderAlerts(alerts);
+        Current.syncSegmented(document.querySelector("[data-filter]").parentElement); // counts change widths
     };
 })();

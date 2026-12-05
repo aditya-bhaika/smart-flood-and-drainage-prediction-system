@@ -123,21 +123,16 @@ a.metric-card:hover .metric-icon {
     transition: opacity .15s;
 }
 
-.spark-ring {
-    fill: var(--chart-rain);
-    opacity: .22;
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: spark-pulse 2.4s ease-out infinite;
+.sparkline path.spark-ring,
+.sparkline path.spark-dot {
+    fill: none;
+    stroke: var(--chart-rain);
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
 }
 
-.spark-dot {
-    fill: var(--surface);
-    stroke: var(--chart-rain);
-    stroke-width: 1.8;
-    vector-effect: non-scaling-stroke;
-    transition: cx .12s, cy .12s;
-}
+.sparkline path.spark-ring { stroke-width: 16; opacity: .2; }
+.sparkline path.spark-dot { stroke-width: 8; }
 
 .spark-readout {
     margin-left: auto;
@@ -159,11 +154,6 @@ a.metric-card:hover .metric-icon {
     transform: none;
 }
 
-@keyframes spark-pulse {
-    0% { transform: scale(.7); opacity: .35; }
-    100% { transform: scale(1.7); opacity: 0; }
-}
-
 /* Water level liquid background wave */
 .water-card > *:not(.water-wave-bg) {
     position: relative;
@@ -176,7 +166,7 @@ a.metric-card:hover .metric-icon {
     right: 0;
     bottom: 0;
     height: var(--water-fill, 28%);
-    min-height: 16%;
+    min-height: 6%;
     max-height: 82%;
     z-index: 0;
     pointer-events: none;

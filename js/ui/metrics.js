@@ -8,21 +8,52 @@
         Severe: "Immediate action advised"
     };
 
-    function sparkline(values) {
-        const max = Math.max(...values, 1), n = values.length;
-        const pts = values.map((v, i) => [n > 1 ? i / (n - 1) * 100 : 50, 28 - v / max * 26]);
-        const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+    let spark = {points: [], values: [], labels: []};
+    const dot = p => `M${p[0].toFixed(2)} ${p[1].toFixed(2)}h.001`; // round-capped point: stays circular when stretched
+
+    function markSpark(index) {
+        const p = spark.points[index];
+        if (!p) return;
         const svg = $("spark-rain");
-        svg.querySelector(".line").setAttribute("d", line);
-        svg.querySelector(".area").setAttribute("d", `${line} L100 30 L0 30 Z`);
+        svg.querySelector(".spark-ring").setAttribute("d", dot(p));
+        svg.querySelector(".spark-dot").setAttribute("d", dot(p));
+        svg.querySelector(".spark-guide").setAttribute("x1", p[0]);
+        svg.querySelector(".spark-guide").setAttribute("x2", p[0]);
     }
+
+    function sparkline(values, labels = []) {
+        const max = Math.max(...values, 1), n = values.length;
+        const points = values.map((v, i) => [n > 1 ? 2 + i / (n - 1) * 96 : 50, 28 - v / max * 24]);
+        const line = points.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+        const svg = $("spark-rain");
+        spark = {points, values, labels};
+        svg.querySelector(".line").setAttribute("d", line);
+        svg.querySelector(".area").setAttribute("d", n ? `${line} L${points[n - 1][0]} 32 L${points[0][0]} 32 Z` : "");
+        markSpark(n - 1);
+    }
+
+    $("spark-rain").addEventListener("pointermove", event => {
+        const n = spark.points.length;
+        if (!n) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        const i = Math.max(0, Math.min(n - 1, Math.round((event.clientX - box.left) / box.width * (n - 1))));
+        markSpark(i);
+        event.currentTarget.querySelector(".spark-guide").style.opacity = "1";
+        $("spark-readout").textContent = `${spark.labels[i]}:00 · ${spark.values[i]} mm`;
+        $("spark-readout").classList.add("visible");
+    });
+    $("spark-rain").addEventListener("pointerleave", event => {
+        markSpark(spark.points.length - 1);
+        event.currentTarget.querySelector(".spark-guide").style.opacity = "";
+        $("spark-readout").classList.remove("visible");
+    });
 
     function barClass(el, cls) { el.className = cls || ""; }
 
     Current.renderMetrics = function (data) {
         // Rainfall
         Current.animateValue($("rainfall-value"), data.rainfallTodayMm, 1);
-        sparkline(data.observations["24h"]?.rainfallMm || []);
+        sparkline(data.observations["24h"]?.rainfallMm || [], data.observations["24h"]?.labels);
         const rainTrend = data.trends?.rainfallVsAvgPct;
         const trendEl = $("rain-trend");
         if (Number.isFinite(rainTrend)) {
@@ -54,10 +85,15 @@
         $("water-state").className = `trend ${state[1]}`;
         $("water-depth-label").textContent = `of ${depth} m channel depth`;
 
+        const wave = $("water-wave-bg");
+        wave.style.setProperty("--water-fill", `${Math.round(ratio * 100)}%`);
+        wave.className = `water-wave-bg ${ratio > .75 ? "critical" : ratio > .5 ? "watch" : ""}`;
+
         // Flood risk
         const risk = Current.RISK_LEVELS.includes(data.floodRisk) ? data.floodRisk : "Low";
         $("flood-risk-value").textContent = risk;
         $("risk-card").dataset.level = risk;
+        document.documentElement.dataset.risk = risk; // tints the page background
         $("risk-note").textContent = RISK_NOTES[risk];
         const idx = Current.RISK_LEVELS.indexOf(risk);
         [...$("risk-scale").children].forEach((seg, i) => seg.classList.toggle("on", i <= idx));

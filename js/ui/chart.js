@@ -1,17 +1,23 @@
-/* Bar chart (canvas): rainfall vs drainage flow. Hover/keyboard tooltip, series toggles, animated bars. */
+/* Canvas chart: rainfall (mm) and drainage flow (L/s) in stacked panels, each with its own scale.
+ * Bar / area modes, rain alert threshold, hover, keyboard and click-to-pin. */
 (function () {
-    const canvas = Current.$("rainfall-chart");
-    const tooltip = Current.$("chart-tooltip");
+    const $ = Current.$;
+    const canvas = $("rainfall-chart"), tooltip = $("chart-tooltip"), pinBadge = $("chart-pin-badge");
     const ctx = canvas.getContext("2d");
+    const SERIES = [
+        {key: "rain", field: "rainfallMm", title: "Rainfall · mm", name: "Rainfall", unit: "mm", color: "--chart-rain"},
+        {key: "flow", field: "drainageLs", title: "Drainage flow · L/s", name: "Drainage flow", unit: "L/s", color: "--chart-flow"}
+    ];
     const visible = {rain: true, flow: true};
-    let points = [], hover = -1, progress = 1, raf = 0;
+    let mode = "bar", showThreshold = false, points = [], hover = -1, pinned = -1, progress = 1, raf = 0;
 
     const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const fmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+    const threshold = () => Current.CONFIG.rainIntervalAlertMm[Current.state.period];
 
     function niceMax(value) {
         const base = Math.pow(10, Math.floor(Math.log10(value)));
-        return [1, 2, 3, 4, 5, 6, 8, 10].map(m => m * base).find(m => m >= value);
+        return [1, 2, 4, 5, 8, 10].map(m => m * base).find(m => m >= value);
     }
 
     function currentSeries() {
@@ -21,86 +27,106 @@
 
     function draw() {
         if (!Current.state.data) return;
-        const series = currentSeries();
+        const data = currentSeries();
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-
         const ratio = window.devicePixelRatio || 1;
         canvas.width = Math.round(rect.width * ratio);
         canvas.height = Math.round(rect.height * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
 
-        const c = {rain: css("--chart-rain"), flow: css("--chart-flow"), grid: css("--chart-grid"), axis: css("--chart-axis"), hover: css("--chart-hover")};
-        const width = rect.width, height = rect.height;
-        const pad = {top: 12, right: 8, bottom: 30, left: 38};
-        const plotW = width - pad.left - pad.right;
-        const plotH = height - pad.top - pad.bottom;
-        const shown = [...(visible.rain ? series.rainfallMm : []), ...(visible.flow ? series.drainageLs : []), 1];
-        const max = niceMax(Math.max(...shown));
-        const gridCount = 5;
+        const pad = {left: 36, right: 8, bottom: 24, title: 22, gap: 14};
+        const shown = SERIES.filter(s => visible[s.key]);
+        const plotW = rect.width - pad.left - pad.right;
+        const panelH = (rect.height - pad.bottom - pad.gap * (shown.length - 1)) / shown.length;
+        const n = data.labels.length, group = plotW / Math.max(1, n);
+        const x = i => pad.left + group * (i + .5);
+        const active = hover >= 0 ? hover : pinned;
         const ease = 1 - Math.pow(1 - progress, 3);
 
-        ctx.clearRect(0, 0, width, height);
-        ctx.font = "12px Inter, system-ui, sans-serif";
-        ctx.lineWidth = 1;
-
-        for (let i = 0; i <= gridCount; i++) {
-            const y = Math.round(pad.top + plotH * i / gridCount) + .5;
-            ctx.strokeStyle = c.grid;
-            ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
-            ctx.fillStyle = c.axis; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-            ctx.fillText(fmt(max * (gridCount - i) / gridCount), pad.left - 10, y);
+        if (active >= 0 && active < n) {
+            ctx.fillStyle = css("--chart-hover");
+            ctx.beginPath(); ctx.roundRect(x(active) - group / 2 + 1, 0, group - 2, rect.height - pad.bottom, 8); ctx.fill();
         }
 
-        const n = series.labels.length;
-        const group = plotW / n;
-        const both = visible.rain && visible.flow;
-        const barW = both ? Math.min(18, group * .3) : Math.min(28, group * .42);
-        const skip = group < 30 ? 2 : 1; // thin x labels on narrow screens
-        points = [];
+        shown.forEach((s, panel) => {
+            const values = data[s.field];
+            if (values.length !== n || !values.every(Number.isFinite)) throw new Error(`Invalid chart values for ${s.field}.`);
+            const top = panel * (panelH + pad.gap) + pad.title, h = panelH - pad.title;
+            const limit = s.key === "rain" && showThreshold ? threshold() : 0;
+            const max = niceMax(Math.max(...values, limit, 1));
+            const y = v => top + h - v / max * h;
+            const color = css(s.color);
 
-        series.labels.forEach((label, i) => {
-            const center = pad.left + group * (i + .5);
-            const rain = series.rainfallMm[i], flow = series.drainageLs[i];
-            if (!Number.isFinite(rain) || !Number.isFinite(flow)) throw new Error(`Invalid chart value at index ${i}.`);
+            ctx.font = "600 12px Inter, system-ui, sans-serif";
+            ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = css("--ink-2");
+            ctx.fillText(s.title, pad.left, top - 10);
 
-            if (i === hover) {
-                ctx.fillStyle = c.hover;
-                ctx.beginPath(); ctx.roundRect(center - group / 2 + 2, pad.top, group - 4, plotH, 10); ctx.fill();
+            ctx.font = "11px Inter, system-ui, sans-serif";
+            ctx.lineWidth = 1; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+            for (const v of [0, max / 2, max]) {
+                const line = Math.round(y(v)) + .5;
+                ctx.strokeStyle = css("--chart-grid");
+                ctx.beginPath(); ctx.moveTo(pad.left, line); ctx.lineTo(rect.width - pad.right, line); ctx.stroke();
+                ctx.fillStyle = css("--chart-axis");
+                ctx.fillText(fmt(v), pad.left - 8, line);
             }
-            ctx.globalAlpha = hover >= 0 && i !== hover ? .55 : 1;
-            const bar = (value, x, color) => {
-                const h = Math.max(value > 0 ? 3 : 0, value / max * plotH) * ease;
+
+            if (mode === "bar") {
+                const barW = Math.max(3, Math.min(24, group * .55));
                 ctx.fillStyle = color;
-                ctx.beginPath(); ctx.roundRect(x, pad.top + plotH - h, barW, h, [5, 5, 1, 1]); ctx.fill();
-            };
-            if (both) {
-                bar(rain, center - barW - 2, c.rain);
-                bar(flow, center + 2, c.flow);
-            } else if (visible.rain) bar(rain, center - barW / 2, c.rain);
-            else if (visible.flow) bar(flow, center - barW / 2, c.flow);
-            ctx.globalAlpha = 1;
-
-            if (i % skip === 0) {
-                ctx.fillStyle = i === hover ? css("--ink") : c.axis;
-                ctx.textAlign = "center"; ctx.textBaseline = "top";
-                ctx.fillText(label, center, height - pad.bottom + 10);
+                values.forEach((v, i) => {
+                    const barH = Math.max(v > 0 ? 2 : 0, v / max * h) * ease;
+                    ctx.beginPath(); ctx.roundRect(x(i) - barW / 2, top + h - barH, barW, barH, [4, 4, 0, 0]); ctx.fill();
+                });
+            } else {
+                const path = () => values.forEach((v, i) => ctx[i ? "lineTo" : "moveTo"](x(i), top + h - v / max * h * ease));
+                const fill = ctx.createLinearGradient(0, top, 0, top + h);
+                fill.addColorStop(0, `color-mix(in srgb, ${color} 30%, transparent)`);
+                fill.addColorStop(1, `color-mix(in srgb, ${color} 2%, transparent)`);
+                ctx.beginPath(); path(); ctx.lineTo(x(n - 1), top + h); ctx.lineTo(x(0), top + h); ctx.closePath();
+                ctx.fillStyle = fill; ctx.fill();
+                ctx.beginPath(); path();
+                ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+                if (active >= 0 && active < n) {
+                    ctx.beginPath(); ctx.arc(x(active), y(values[active]), 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = color; ctx.fill();
+                    ctx.strokeStyle = css("--surface"); ctx.stroke();
+                }
             }
-            points.push({x: center, label, rain, flow});
+
+            if (limit) {
+                const line = y(limit);
+                ctx.save();
+                ctx.setLineDash([5, 4]); ctx.strokeStyle = css("--amber"); ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.moveTo(pad.left, line); ctx.lineTo(rect.width - pad.right, line); ctx.stroke();
+                ctx.restore();
+                ctx.fillStyle = css("--ink-2"); ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
+                ctx.fillText(`Alert ${limit} mm`, rect.width - pad.right, top - 10);
+            }
         });
 
-        canvas.setAttribute("aria-label", `Bar chart showing rainfall and drainage flow over the ${Current.PERIOD_LABELS[Current.state.period].toLowerCase()}.`);
+        const skip = Math.max(1, Math.ceil(32 / group));
+        ctx.font = "11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        data.labels.forEach((label, i) => {
+            if (i % skip && i !== active) return;
+            ctx.fillStyle = css(i === active ? "--ink" : "--chart-axis");
+            ctx.fillText(label, x(i), rect.height - pad.bottom + 8);
+        });
+        points = data.labels.map((label, i) => ({x: x(i), label, rain: data.rainfallMm[i], flow: data.drainageLs[i]}));
+        canvas.setAttribute("aria-label", `${mode === "bar" ? "Bar" : "Area"} chart of rainfall and drainage flow over the ${Current.PERIOD_LABELS[Current.state.period].toLowerCase()}.`);
     }
 
     function updateSummary() {
         const s = currentSeries();
         const total = s.rainfallMm.reduce((a, b) => a + b, 0);
-        const peakIdx = s.rainfallMm.indexOf(Math.max(...s.rainfallMm));
-        const avgFlow = s.drainageLs.reduce((a, b) => a + b, 0) / (s.drainageLs.length || 1);
-        Current.$("stat-total").innerHTML = `${total.toFixed(1)} <small>mm</small>`;
-        Current.$("stat-peak").innerHTML = `${Current.escapeHtml(s.labels[peakIdx] ?? "–")} <small>· ${(s.rainfallMm[peakIdx] ?? 0)} mm</small>`;
-        Current.$("stat-flow").innerHTML = `${avgFlow.toFixed(1)} <small>L/s</small>`;
-        Current.$("chart-period-label").textContent = Current.PERIOD_LABELS[Current.state.period];
+        const peak = s.rainfallMm.indexOf(Math.max(...s.rainfallMm));
+        const avg = s.drainageLs.reduce((a, b) => a + b, 0) / (s.drainageLs.length || 1);
+        $("stat-total").innerHTML = `${total.toFixed(1)} <small>mm</small>`;
+        $("stat-peak").innerHTML = `${Current.escapeHtml(s.labels[peak] ?? "–")} <small>· ${s.rainfallMm[peak] ?? 0} mm</small>`;
+        $("stat-flow").innerHTML = `${avg.toFixed(1)} <small>L/s</small>`;
+        $("chart-period-label").textContent = Current.PERIOD_LABELS[Current.state.period];
     }
 
     function animate() {
@@ -108,7 +134,7 @@
         if (Current.reducedMotion()) { progress = 1; draw(); return; }
         const start = performance.now();
         const step = now => {
-            progress = Math.min(1, (now - start) / 650);
+            progress = Math.max(0, Math.min(1, (now - start) / 600));
             draw();
             if (progress < 1) raf = requestAnimationFrame(step);
         };
@@ -116,13 +142,33 @@
         raf = requestAnimationFrame(step);
     }
 
+    function paintTooltip() {
+        const index = hover >= 0 ? hover : pinned;
+        const p = points[index];
+        pinBadge.hidden = pinned < 0;
+        tooltip.classList.toggle("visible", !!p);
+        if (!p) return;
+        const rows = SERIES.filter(s => visible[s.key]).map(s =>
+            `<span class="dot" style="background:${css(s.color)}"></span>${s.name}: <b>${p[s.key]} ${s.unit}</b>`);
+        tooltip.innerHTML = `<strong>${Current.escapeHtml(p.label)}</strong>${rows.join("<br>")}`;
+        const width = canvas.getBoundingClientRect().width, w = tooltip.offsetWidth;
+        const left = p.x + 14 + w > width ? p.x - 14 - w : p.x + 14; // beside the column, never over it
+        tooltip.style.left = `${Math.max(0, left)}px`;
+    }
+
+    function setHover(index) { hover = index; draw(); paintTooltip(); }
+    function clearPin() { pinned = -1; draw(); paintTooltip(); }
+
     /* Public: redraw (optionally animated) and refresh the stats row. */
     Current.drawChart = function ({animate: animated = false} = {}) {
         if (!Current.state.data) return;
+        if (pinned >= currentSeries().labels.length) pinned = -1;
         updateSummary();
-        hideTooltip();
-        animated ? animate() : (progress = 1, draw());
+        hover = -1;
+        if (animated) animate(); else { progress = 1; draw(); }
+        paintTooltip();
     };
+    Current.clearChartPin = () => { pinned = -1; };
 
     Current.exportChartCsv = function () {
         const s = currentSeries();
@@ -135,51 +181,50 @@
         URL.revokeObjectURL(link.href);
     };
 
-    function showTooltip(index) {
-        if (!points.length || index < 0) return;
-        hover = index;
-        draw();
-        const p = points[index];
-        const rows = [];
-        if (visible.rain) rows.push(`<span class="dot" style="background:${css("--chart-rain")}"></span>Rainfall: <b>${p.rain} mm</b>`);
-        if (visible.flow) rows.push(`<span class="dot" style="background:${css("--chart-flow")}"></span>Drainage flow: <b>${p.flow} L/s</b>`);
-        tooltip.innerHTML = `<strong>${Current.escapeHtml(p.label)}</strong>${rows.join("<br>")}`;
-        tooltip.style.display = "block";
-        const w = tooltip.offsetWidth, bounds = canvas.getBoundingClientRect();
-        tooltip.style.left = `${Math.max(0, Math.min(bounds.width - w, p.x - w / 2))}px`;
-    }
-
-    function hideTooltip() {
-        tooltip.style.display = "none";
-        if (hover !== -1) { hover = -1; if (progress === 1) draw(); }
-    }
-
-    function nearest(event) {
-        const x = event.clientX - canvas.getBoundingClientRect().left;
+    function nearest(clientX) {
+        const x = clientX - canvas.getBoundingClientRect().left;
         let best = 0;
         points.forEach((p, i) => { if (Math.abs(p.x - x) < Math.abs(points[best].x - x)) best = i; });
-        return best;
+        return points.length ? best : -1;
     }
 
-    canvas.addEventListener("mousemove", e => showTooltip(nearest(e)));
-    canvas.addEventListener("mouseleave", hideTooltip);
-    canvas.addEventListener("touchstart", e => { if (e.touches[0]) showTooltip(nearest(e.touches[0])); }, {passive: true});
-    canvas.addEventListener("touchend", () => setTimeout(hideTooltip, 1200));
-    canvas.addEventListener("blur", hideTooltip);
+    canvas.addEventListener("pointermove", e => setHover(nearest(e.clientX)));
+    canvas.addEventListener("pointerleave", () => setHover(-1));
+    canvas.addEventListener("click", e => { const i = nearest(e.clientX); pinned = pinned === i ? -1 : i; setHover(i); });
+    canvas.addEventListener("blur", () => setHover(-1));
     canvas.addEventListener("keydown", e => {
-        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-        e.preventDefault();
-        const next = hover < 0 ? 0 : hover + (e.key === "ArrowRight" ? 1 : -1);
-        showTooltip(Math.max(0, Math.min(points.length - 1, next)));
+        const last = points.length - 1, at = hover >= 0 ? hover : pinned;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            setHover(at < 0 ? 0 : Math.max(0, Math.min(last, at + (e.key === "ArrowRight" ? 1 : -1))));
+        } else if ((e.key === "Enter" || e.key === " ") && at >= 0) {
+            e.preventDefault();
+            pinned = pinned === at ? -1 : at; setHover(at);
+        } else if (e.key === "Escape") { hover = -1; clearPin(); }
     });
+    pinBadge.addEventListener("click", clearPin);
 
-    document.querySelectorAll(".legend-chip").forEach(chip => {
+    document.querySelectorAll("[data-series]").forEach(chip => {
         chip.addEventListener("click", () => {
             const key = chip.dataset.series;
-            const otherOn = Object.keys(visible).some(k => k !== key && visible[k]);
-            if (visible[key] && !otherOn) return Current.showToast("At least one series must stay visible.");
+            if (visible[key] && Object.values(visible).filter(Boolean).length === 1)
+                return Current.showToast("At least one series must stay visible.", "info");
             visible[key] = !visible[key];
             chip.setAttribute("aria-pressed", String(visible[key]));
+            Current.drawChart({animate: true});
+        });
+    });
+    $("toggle-threshold").addEventListener("click", e => {
+        showThreshold = !showThreshold;
+        e.currentTarget.setAttribute("aria-pressed", String(showThreshold));
+        if (showThreshold && !visible.rain) document.querySelector('[data-series="rain"]').click();
+        Current.drawChart();
+    });
+    document.querySelectorAll("[data-chart-mode]").forEach(button => {
+        button.addEventListener("click", () => {
+            mode = button.dataset.chartMode;
+            document.querySelectorAll("[data-chart-mode]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+            Current.syncSegmented($("chart-mode-toggle"));
             Current.drawChart({animate: true});
         });
     });

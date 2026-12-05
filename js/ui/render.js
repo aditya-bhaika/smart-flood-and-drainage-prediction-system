@@ -1,7 +1,7 @@
 /* Binds a normalized payload to the DOM. Holds the current UI state. */
 Current.state = {data: null, period: "24h", locationId: Current.CONFIG.defaultLocationId};
 
-Current.renderDashboard = function (data) {
+Current.renderDashboard = function (data, {popups = true, animate = true} = {}) {
     Current.validateDashboardData(data);
     const first = !Current.state.data;
     Current.state.data = data;
@@ -12,13 +12,15 @@ Current.renderDashboard = function (data) {
     Current.renderForecast(data);
     Current.renderAlerts(data.alerts);
     Current.renderSources(data);
-    Current.drawChart({animate: true});
+    Current.drawChart({animate});
     Current.updateTimestamps();
-    Current.showAlertPopups(data.alerts);
+    if (popups) Current.showAlertPopups(data.alerts);
     if (first) document.querySelectorAll(".metric-card, .panel").forEach((el, i) => {
         el.classList.add("reveal");
         el.style.animationDelay = `${i * 45}ms`;
     });
+    if (first) Current.attachSpotlight();
+    document.querySelectorAll(".segmented").forEach(Current.syncSegmented);
 };
 
 /* Relative "x min ago" text — called on render and every 30 s. */

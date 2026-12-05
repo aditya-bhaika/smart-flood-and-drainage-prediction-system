@@ -13,6 +13,7 @@ Current.CONFIG = Object.freeze({
     defaultLocationId: "station-01",
     dailyRainfallThresholdMm: 60,
     channelDepthM: 1.5,
+    rainIntervalAlertMm: {"24h": 4, "7d": 30, "30d": 75}, // per chart bar; tune per site
     autoRefreshIntervalMs: 60000 // used when the "Auto-refresh" switch is on
 });
 
