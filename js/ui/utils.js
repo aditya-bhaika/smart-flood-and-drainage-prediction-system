@@ -43,6 +43,48 @@ Current.animateValue = function (el, to, decimals = 0, duration = 900, onFrame) 
     el._raf = requestAnimationFrame(step);
 };
 
+/* Sliding thumb indicator inside any .segmented control */
+Current.syncSegmented = function (container) {
+    if (!container) return;
+    const active = container.querySelector('[aria-pressed="true"]');
+    if (!active) return;
+    let thumb = container.querySelector(".seg-thumb");
+    if (!thumb) {
+        thumb = document.createElement("span");
+        thumb.className = "seg-thumb";
+        thumb.setAttribute("aria-hidden", "true");
+        container.prepend(thumb);
+        container.classList.add("has-thumb");
+    }
+    const x = active.offsetLeft;
+    const w = active.offsetWidth;
+    if (w > 0) {
+        thumb.style.width = `${w}px`;
+        thumb.style.transform = `translateX(${x}px)`;
+    }
+};
+
+/* Pointer-tracking spotlight glow on cards */
+Current.attachSpotlight = function () {
+    if (Current.reducedMotion() || !window.matchMedia("(pointer: fine)").matches) return;
+    document.querySelectorAll(".card").forEach(card => {
+        if (card.dataset.spotlight) return;
+        card.dataset.spotlight = "1";
+        card.addEventListener("mousemove", e => {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+            card.style.setProperty("--my", `${e.clientY - r.top}px`);
+        }, {passive: true});
+    });
+};
+
+Current.pulseElement = function (el) {
+    if (!el || Current.reducedMotion()) return;
+    el.classList.remove("is-updated");
+    void el.offsetWidth;
+    el.classList.add("is-updated");
+};
+
 Current.ICONS = {
     triangle: '<path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
     info: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5m0-8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',

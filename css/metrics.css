@@ -15,9 +15,17 @@
 }
 
 a.metric-card:hover {
-    transform: translateY(-3px);
-    border-color: var(--line-strong);
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--brand) 32%, var(--line-strong));
     box-shadow: var(--shadow-md);
+}
+
+.metric-card .metric-icon {
+    transition: transform .25s cubic-bezier(.22, 1, .36, 1);
+}
+
+a.metric-card:hover .metric-icon {
+    transform: scale(1.08) rotate(-3deg);
 }
 
 .metric-top {
@@ -79,10 +87,16 @@ a.metric-card:hover {
 .trend.down { color: var(--teal); }
 .trend.neutral { color: var(--ink-2); }
 
+.sparkline-wrap {
+    position: relative;
+}
+
 .sparkline {
     width: 100%;
-    height: 36px;
+    height: 38px;
     display: block;
+    overflow: visible;
+    cursor: crosshair;
 }
 
 .sparkline path.line {
@@ -92,9 +106,116 @@ a.metric-card:hover {
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+    transition: d .4s var(--ease);
 }
 
-.sparkline path.area { fill: var(--chart-rain); opacity: .12; }
+.sparkline path.area {
+    fill: url(#spark-grad);
+    transition: opacity .25s;
+}
+
+.spark-guide {
+    stroke: var(--brand);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+    vector-effect: non-scaling-stroke;
+    opacity: 0;
+    transition: opacity .15s;
+}
+
+.spark-ring {
+    fill: var(--chart-rain);
+    opacity: .22;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spark-pulse 2.4s ease-out infinite;
+}
+
+.spark-dot {
+    fill: var(--surface);
+    stroke: var(--chart-rain);
+    stroke-width: 1.8;
+    vector-effect: non-scaling-stroke;
+    transition: cx .12s, cy .12s;
+}
+
+.spark-readout {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0;
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity .18s, transform .18s;
+}
+
+.spark-readout.visible {
+    opacity: 1;
+    transform: none;
+}
+
+@keyframes spark-pulse {
+    0% { transform: scale(.7); opacity: .35; }
+    100% { transform: scale(1.7); opacity: 0; }
+}
+
+/* Water level liquid background wave */
+.water-card > *:not(.water-wave-bg) {
+    position: relative;
+    z-index: 1;
+}
+
+.water-wave-bg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--water-fill, 28%);
+    min-height: 16%;
+    max-height: 82%;
+    z-index: 0;
+    pointer-events: none;
+    color: var(--teal);
+    background: linear-gradient(180deg, color-mix(in srgb, currentColor 14%, transparent), color-mix(in srgb, currentColor 6%, transparent));
+    transition: height .9s cubic-bezier(.22, 1, .36, 1), color .4s;
+}
+
+.water-wave-bg.watch { color: var(--amber); }
+.water-wave-bg.critical { color: var(--red); }
+
+.water-wave-bg .wave-svg {
+    position: absolute;
+    left: 0;
+    top: -15px;
+    width: 200%;
+    height: 20px;
+    fill: currentColor;
+}
+
+.water-wave-bg .wave-back {
+    opacity: .11;
+    animation: wave-slide 8s linear infinite;
+}
+
+.water-wave-bg .wave-front {
+    opacity: .16;
+    animation: wave-slide-rev 5.5s linear infinite;
+}
+
+@keyframes wave-slide {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+@keyframes wave-slide-rev {
+    from { transform: translateX(-50%); }
+    to { transform: translateX(0); }
+}
 
 /* flood-risk card: colour follows data-level */
 .metric-card[data-level] { --risk: var(--teal); --risk-soft: var(--teal-soft); }
@@ -114,9 +235,22 @@ a.metric-card:hover {
     height: 8px;
     border-radius: 999px;
     background: var(--surface-3);
-    transition: background .3s;
+    transition: background .3s, transform .3s var(--ease), box-shadow .3s;
 }
 
-.risk-scale span.on { background: var(--risk); }
+.risk-scale span.on {
+    background: var(--risk);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--risk) 38%, transparent);
+}
+
+.metric-card[data-level="High"] .metric-icon,
+.metric-card[data-level="Severe"] .metric-icon {
+    animation: risk-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes risk-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--risk) 35%, transparent); }
+    50% { box-shadow: 0 0 0 8px transparent; }
+}
 
 .trend.critical { color: var(--red); }

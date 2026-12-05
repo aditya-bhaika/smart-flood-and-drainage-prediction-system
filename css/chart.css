@@ -40,6 +40,12 @@
 }
 
 .swatch.flow { background: var(--chart-flow); }
+.swatch.threshold {
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: repeating-linear-gradient(90deg, var(--amber) 0 4px, transparent 4px 6px);
+}
 
 .chart-wrap {
     position: relative;
@@ -55,19 +61,43 @@
 
 .chart-tooltip {
     position: absolute;
-    top: 0;
+    top: 6px;
+    left: 0;
     z-index: 2;
-    display: none;
     pointer-events: none;
     padding: var(--sp-3);
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     color: var(--ink-2);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(10px);
     box-shadow: var(--shadow-md);
     font-size: 13px;
     line-height: 1.6;
     white-space: nowrap;
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(.97);
+    transition: opacity .16s var(--ease), transform .16s var(--ease), left .14s cubic-bezier(.22, 1, .36, 1);
+}
+
+.chart-tooltip.visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.pin-pill {
+    margin-left: 8px;
+    padding: 2px 9px;
+    border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.pin-pill:hover {
+    background: color-mix(in srgb, var(--brand) 18%, var(--brand-soft));
 }
 
 .chart-tooltip strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 14px; }

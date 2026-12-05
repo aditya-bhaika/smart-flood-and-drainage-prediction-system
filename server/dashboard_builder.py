@@ -32,11 +32,14 @@ def build(location_id: str) -> dict:
         data.update(observedAt=now.isoformat(), locationId=location_id, sourceMode="demo")
         return data
 
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # "today" starts at the server's local midnight, expressed in UTC to match stored timestamps
+    midnight = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     today = sum(r["rain_mm"] for r in month if r["ts"] >= midnight.isoformat())
     last = month[-1]
     # TODO: replace thresholds with a trained model / hydraulic calc. Placeholder logic only.
     risk = next(label for limit, label in FLOOD_RISK if today >= limit)
+    # API-INTEGRATION [DASHBOARD-DATA]: add "forecast" (store.upcoming_forecast), stored alerts
+    # (store.recent_alerts, instead of the placeholder below) and "drainage" segments.
     return {
         "observedAt": last["ts"], "sourceMode": "live", "locationId": location_id,
         "rainfallTodayMm": round(today, 1),
@@ -44,9 +47,9 @@ def build(location_id: str) -> dict:
         "waterLevelM": last["water_level_m"] or 0,
         "floodRisk": risk,
         "observations": {
-            "24h": _bucket(month, now - timedelta(hours=24), 2, 12, lambda d: d.strftime("%H")),
-            "7d": _bucket(month, now - timedelta(days=7), 24, 7, lambda d: d.strftime("%a")),
-            "30d": _bucket(month, now - timedelta(days=30), 120, 6, lambda d: d.strftime("%d %b")),
+            "24h": _bucket(month, now - timedelta(hours=24), 2, 12, lambda d: d.astimezone().strftime("%H")),
+            "7d": _bucket(month, now - timedelta(days=7), 24, 7, lambda d: d.astimezone().strftime("%a")),
+            "30d": _bucket(month, now - timedelta(days=30), 120, 6, lambda d: d.astimezone().strftime("%d %b")),
         },
         "alerts": ([{"id": "rain-high", "severity": "critical" if risk in ("High", "Severe") else "warning",
                      "title": f"{risk} flood risk", "description": f"{round(today, 1)} mm of rain recorded today.",

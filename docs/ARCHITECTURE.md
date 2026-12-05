@@ -19,7 +19,7 @@ Rules: API keys & device keys live on the server only. The browser only reads th
 | `js/data/` | schema, demo fixtures, api client, `data-service.js` (the only data entry point) |
 | `js/ui/` | chart (bar graph), meter, alerts, toast, render |
 | `js/app.js` | event wiring / startup |
-| `server/` | Python API: `server.py`, `store.py`, `dashboard_builder.py`, `adapters/{esp32,weather}.py` |
+| `server/` | Python API: `server.py`, `store.py`, `dashboard_builder.py`, `adapters/{esp32,weather,openmeteo}.py`, `predictor.py`, `notify.py` (see `API_INTEGRATION.md`) |
 | `firmware/esp32_rain_gauge/` | ESP32 Arduino sketch (+ `secrets.example.h`) |
 | `data/sample/` | sample payload; `data/current.db` is created at runtime (git-ignored) |
 | `_original/` | the original single-file dashboard, untouched |
@@ -30,7 +30,7 @@ Rules: API keys & device keys live on the server only. The browser only reads th
 
 ## TODO checklist (in order)
 1. [ ] Build the sensor; flash firmware; set `ESP32_DEVICE_KEY`; confirm rows arrive in `data/current.db`.
-2. [ ] Implement `server/adapters/weather.py` (history backfill + forecast); store with `source="weather"`.
+2. [ ] Weather + ML: follow `ML_WEATHER_PLAN.md`. Google data is for live display only (not stored for training).
 3. [ ] Import past data from other databases/CSVs via a new `adapters/` module → `store.add_reading`.
 4. [ ] Replace placeholder risk/capacity logic in `dashboard_builder.py` (thresholds → real model).
 5. [ ] Persist alert acknowledgements; generate alerts from forecast.

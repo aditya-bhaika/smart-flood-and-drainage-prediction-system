@@ -2,3 +2,4 @@
 data/current.db
 __pycache__/
 .DS_Store
+firmware/esp32_rain_gauge/secrets.h

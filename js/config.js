@@ -7,6 +7,7 @@ window.Current = window.Current || {};
 Current.CONFIG = Object.freeze({
     // "demo" → use js/data/demo-data.js fixtures (no backend needed)
     // "api"  → fetch the normalized payload from `${apiBaseUrl}/dashboard` (see docs/DATA_CONTRACT.md)
+    // API-INTEGRATION [SWITCH]: change to "api" to use the backend
     dataMode: "demo",
     apiBaseUrl: "/api",
     defaultLocationId: "station-01",

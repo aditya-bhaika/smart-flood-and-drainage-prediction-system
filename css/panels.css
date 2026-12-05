@@ -1,10 +1,26 @@
 /* ───────────── Cards, panels, shared controls ───────────── */
 .card {
+    position: relative;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-sm);
-    transition: background .25s var(--ease), border-color .25s var(--ease), box-shadow .2s var(--ease), transform .2s var(--ease);
+    transition: background .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease), transform .25s var(--ease);
+}
+
+.card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%);
+    transition: opacity .35s var(--ease);
+}
+
+.card:hover::after {
+    opacity: 1;
 }
 
 .panel {
@@ -59,11 +75,16 @@
 .btn-primary {
     color: #fff;
     border-color: transparent;
-    background: var(--brand);
-    box-shadow: 0 4px 12px rgba(59, 108, 244, .28);
+    background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 82%, #1d4ed8));
+    box-shadow: 0 4px 14px rgba(59, 108, 244, .3);
 }
 
-.btn-primary:hover { background: var(--brand-ink); border-color: transparent; }
+.btn-primary:hover {
+    background: linear-gradient(135deg, var(--brand-ink), color-mix(in srgb, var(--brand-ink) 85%, #163cb5));
+    border-color: transparent;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(59, 108, 244, .36);
+}
 .btn-sm { height: 34px; padding: 0 var(--sp-3); font-size: 13px; border-radius: 10px; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--brand-ink); }
 .btn-ghost:hover { background: var(--brand-soft); border-color: transparent; }
@@ -127,8 +148,9 @@
 .switch[aria-checked="true"] .switch-track { background: var(--teal); }
 .switch[aria-checked="true"] .switch-track::after { transform: translateX(14px); }
 
-/* segmented control (time period, alert filter) */
+/* segmented control (time period, alert filter, chart mode) */
 .segmented {
+    position: relative;
     display: inline-flex;
     gap: 2px;
     padding: 4px;
@@ -136,7 +158,24 @@
     background: var(--surface-3);
 }
 
+.segmented .seg-thumb {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    height: calc(100% - 8px);
+    border-radius: 9px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    pointer-events: none;
+    transition: transform .26s cubic-bezier(.22, 1, .36, 1), width .26s cubic-bezier(.22, 1, .36, 1);
+}
+
 .segmented button {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 7px 14px;
     border: 0;
     border-radius: 9px;
@@ -144,23 +183,37 @@
     background: transparent;
     font-size: 13px;
     font-weight: 600;
-    transition: color .18s var(--ease), background .18s var(--ease), box-shadow .18s var(--ease);
+    transition: color .18s var(--ease), background .18s var(--ease);
+}
+
+.segmented.segmented-sm button {
+    padding: 5px 11px;
+    font-size: 12px;
 }
 
 .segmented button:hover { color: var(--ink); }
 
 .segmented button[aria-pressed="true"] {
     color: var(--brand-ink);
+}
+
+.segmented:not(.has-thumb) button[aria-pressed="true"] {
     background: var(--surface);
     box-shadow: var(--shadow-sm);
 }
 
 .segmented .count {
-    margin-left: 6px;
-    padding: 1px 7px;
+    padding: 1px 6px;
     border-radius: 999px;
-    background: var(--surface-3);
+    background: var(--surface-2);
+    color: var(--muted);
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.segmented button[aria-pressed="true"] .count {
+    background: var(--brand-soft);
+    color: var(--brand-ink);
 }
 
 /* tags */
@@ -189,12 +242,28 @@
 }
 
 .bar > span {
+    position: relative;
     display: block;
     height: 100%;
     width: 0;
+    overflow: hidden;
     border-radius: inherit;
     background: var(--teal);
-    transition: width .8s var(--ease), background .3s;
+    transition: width .85s cubic-bezier(.22, 1, .36, 1), background .3s;
+}
+
+.bar > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .32), transparent);
+    transform: translateX(-100%);
+    animation: bar-shimmer 2.8s ease-in-out infinite;
+}
+
+@keyframes bar-shimmer {
+    0% { transform: translateX(-100%); }
+    55%, 100% { transform: translateX(120%); }
 }
 
 .bar > span.watch { background: var(--amber); }

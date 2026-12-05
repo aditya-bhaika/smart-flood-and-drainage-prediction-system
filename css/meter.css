@@ -27,9 +27,35 @@
 }
 
 .meter-bg { stroke: var(--surface-3); }
-.meter-fill { stroke: var(--zone); transition: stroke .3s; }
-.meter-knob { fill: var(--surface); stroke: var(--zone); stroke-width: 4; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .2)); }
-.meter-tick { stroke: var(--line-strong); stroke-width: 2; stroke-linecap: round; }
+.meter-fill { stroke: var(--zone); transition: stroke .35s; }
+.meter-knob-halo {
+    fill: var(--zone);
+    opacity: .18;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: knob-halo 2.4s ease-out infinite;
+}
+.meter-knob {
+    fill: var(--surface);
+    stroke: var(--zone);
+    stroke-width: 4;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .24));
+    transition: stroke .3s;
+}
+.meter-ticks line {
+    stroke: var(--line-strong);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+.meter-ticks line.major {
+    stroke: var(--muted);
+    stroke-width: 2;
+}
+
+@keyframes knob-halo {
+    0% { transform: scale(.8); opacity: .28; }
+    100% { transform: scale(1.65); opacity: 0; }
+}
 
 .meter-content {
     position: absolute;
@@ -61,11 +87,34 @@
 .meter-status {
     display: flex;
     justify-content: center;
+    margin-bottom: var(--sp-3);
+}
+
+.meter-status .tag { color: var(--zone); background: var(--zone-soft); transition: color .3s, background .3s; }
+.meter-status .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+.meter-zones {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
     margin-bottom: var(--sp-4);
 }
 
-.meter-status .tag { color: var(--zone); background: var(--zone-soft); }
-.meter-status .tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.meter-zones .mz {
+    padding: 4px 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    transition: all .25s var(--ease);
+}
+
+.meter-panel[data-zone="low"] .mz-low { color: var(--teal); background: var(--teal-soft); border-color: color-mix(in srgb, var(--teal) 30%, transparent); }
+.meter-panel[data-zone="moderate"] .mz-mod { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+.meter-panel[data-zone="high"] .mz-high { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
 
 .detail-list { border-top: 1px solid var(--line); }
 

@@ -27,6 +27,8 @@
     }
 
     .nav-links.open { opacity: 1; visibility: visible; transform: none; }
+    .nav-indicator { display: none; }
+    .nav-links a.active { background: var(--brand-soft); }
     .nav-links a { padding: 12px 14px; border-radius: 12px; font-size: 15px; }
     .grid-2, .grid-2.wide-left { grid-template-columns: 1fr; }
     .topbar-inner { gap: var(--sp-3); }
@@ -44,6 +46,9 @@
     .metric-value { font-size: 30px; }
     .heading-actions { width: 100%; }
     .heading-actions .select { flex: 1 1 100%; }
+    .sim-slider-wrap { width: 100%; justify-content: space-between; }
+    .sim-slider-wrap input[type="range"] { flex: 1; }
+    .drain-detail { grid-template-columns: 1fr; }
     .chart-wrap { height: 230px; }
     .chart-summary { grid-template-columns: 1fr; gap: var(--sp-3); }
     .forecast-chart { gap: var(--sp-2); }

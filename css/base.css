@@ -14,6 +14,8 @@
     --muted: #5f6d84;
     --line: #e3e8f1;
     --line-strong: #cfd8e6;
+    --ambient-1: rgba(59, 108, 244, .11);
+    --ambient-2: rgba(12, 154, 127, .09);
 
     /* brand & status */
     --brand: #3b6cf4;
@@ -86,6 +88,21 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
     --shadow-md: 0 6px 20px rgba(0, 0, 0, .3);
     --shadow-lg: 0 16px 40px rgba(0, 0, 0, .5);
+    --ambient-1: rgba(107, 146, 255, .14);
+    --ambient-2: rgba(56, 201, 169, .10);
+}
+
+html[data-risk="Moderate"] {
+    --ambient-1: rgba(201, 131, 16, .13);
+    --ambient-2: rgba(59, 108, 244, .09);
+}
+html[data-risk="High"] {
+    --ambient-1: rgba(221, 95, 40, .15);
+    --ambient-2: rgba(201, 131, 16, .10);
+}
+html[data-risk="Severe"] {
+    --ambient-1: rgba(214, 64, 64, .18);
+    --ambient-2: rgba(221, 95, 40, .12);
 }
 
 /* ───────────── Reset & typography ───────────── */
@@ -102,6 +119,7 @@ html {
 }
 
 body {
+    position: relative;
     margin: 0;
     background: var(--bg);
     color: var(--ink);
@@ -110,7 +128,36 @@ body {
     line-height: 1.5;
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
-    transition: background .25s var(--ease), color .25s var(--ease);
+    overflow-x: clip;
+    transition: background .3s var(--ease), color .25s var(--ease);
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(900px 420px at 12% -6%, var(--ambient-1), transparent 70%),
+        radial-gradient(760px 380px at 88% 4%, var(--ambient-2), transparent 68%);
+    transition: background .6s var(--ease);
+}
+
+kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
 }
 
 h1, h2, h3, p {

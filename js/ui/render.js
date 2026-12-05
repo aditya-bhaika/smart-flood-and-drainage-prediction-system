@@ -14,6 +14,7 @@ Current.renderDashboard = function (data) {
     Current.renderSources(data);
     Current.drawChart({animate: true});
     Current.updateTimestamps();
+    Current.showAlertPopups(data.alerts);
     if (first) document.querySelectorAll(".metric-card, .panel").forEach((el, i) => {
         el.classList.add("reveal");
         el.style.animationDelay = `${i * 45}ms`;
