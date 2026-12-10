@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in — Current</title>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+    <script>
+        try {
+            document.documentElement.dataset.theme = localStorage.getItem("current-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        } catch (e) { }
+    </script>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/auth.css">
+</head>
+
+<body class="auth-page">
+    <main class="auth-card">
+        <p class="auth-brand">current</p>
+        <h1 id="auth-title">Sign in</h1>
+        <p class="auth-sub">Flood &amp; drainage monitoring</p>
+
+        <div id="remembered" hidden>
+            <button class="auth-submit" id="continue" type="button">Continue</button>
+            <button class="auth-link" id="switch-account" type="button">Not you? Use a different account</button>
+        </div>
+
+        <div id="credentials">
+        <div class="auth-tabs" role="group" aria-label="Sign in or create an account">
+            <button type="button" data-mode="signin" aria-pressed="true">Sign in</button>
+            <button type="button" data-mode="signup" aria-pressed="false">Create account</button>
+        </div>
+
+        <p class="auth-message" id="auth-message" role="alert" hidden></p>
+
+        <form id="auth-form">
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="email" required>
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" minlength="6" required>
+            <div id="confirm-wrap" hidden>
+                <label for="confirm">Confirm password</label>
+                <input id="confirm" type="password" autocomplete="new-password" minlength="6">
+            </div>
+            <button class="auth-submit" id="auth-submit" type="submit">Sign in</button>
+        </form>
+        <button class="auth-link" id="forgot" type="button">Forgot password?</button>
+
+        </div>
+        <p class="auth-foot" id="skip" hidden><a href="index.html">Open the dashboard without an account</a></p>
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth/firebase.js"></script>
+    <script src="js/auth/login.js"></script>
+</body>
+
+</html>

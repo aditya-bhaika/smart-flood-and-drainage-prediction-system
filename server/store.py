@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS flood_events (
     id INTEGER PRIMARY KEY, location_id TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT,
     peak_level_m REAL, source TEXT NOT NULL, notes TEXT);
 
+-- past weather for each station's area (model data, kept apart from our own sensor readings)
+CREATE TABLE IF NOT EXISTS weather_history (
+    location_id TEXT NOT NULL, ts TEXT NOT NULL, source TEXT NOT NULL,
+    rain_mm REAL NOT NULL, temperature_c REAL, humidity_pct REAL, wind_kmh REAL,
+    PRIMARY KEY (location_id, source, ts));
+
 INSERT OR IGNORE INTO locations(id, name) VALUES
     ('station-01', 'North District · Station 01'),
     ('station-02', 'Riverside · Station 02'),
@@ -65,6 +71,8 @@ def _conn():
         conn.row_factory = sqlite3.Row
         if DB_PATH not in _ready:
             conn.executescript(SCHEMA)
+            if "place_name" not in [c[1] for c in conn.execute("PRAGMA table_info(locations)")]:
+                conn.execute("ALTER TABLE locations ADD COLUMN place_name TEXT")
             _ready.add(DB_PATH)
         with conn:
             yield conn
@@ -95,6 +103,42 @@ def readings_since(location_id: str, since_iso: str):
 
 def locations():
     return _rows("SELECT * FROM locations ORDER BY id")
+
+
+def location(location_id: str):
+    rows = _rows("SELECT * FROM locations WHERE id=?", (location_id,))
+    return rows[0] if rows else None
+
+
+def set_coordinates(location_id: str, latitude: float, longitude: float, place_name=None):
+    """Moving a station clears its weather history, which belonged to the old area."""
+    old = location(location_id)
+    moved = (old["latitude"], old["longitude"]) != (latitude, longitude)
+    with _conn() as c:
+        if moved:
+            c.execute("DELETE FROM weather_history WHERE location_id=?", (location_id,))
+        c.execute("UPDATE locations SET latitude=?, longitude=?, place_name=? WHERE id=?",
+                  (latitude, longitude, place_name or (None if moved else old["place_name"]), location_id))
+
+
+def save_weather(rows):
+    with _conn() as c:
+        c.executemany("""INSERT OR REPLACE INTO weather_history(location_id, ts, source, rain_mm, temperature_c, humidity_pct, wind_kmh)
+            VALUES(:location_id, :ts, :source, :rain_mm, :temperature_c, :humidity_pct, :wind_kmh)""", rows)
+
+
+def weather_summary(location_id: str) -> dict:
+    """Totals, the last 12 months and the wettest days (UTC dates). {"hours": 0} when nothing is imported."""
+    args = (location_id,)
+    summary = _rows("""SELECT COUNT(*) AS hours, MIN(substr(ts,1,10)) AS first_day, MAX(substr(ts,1,10)) AS last_day,
+        ROUND(SUM(rain_mm),1) AS total_rain_mm, ROUND(AVG(temperature_c),1) AS avg_temperature_c
+        FROM weather_history WHERE location_id=?""", args)[0]
+    summary["monthly"] = _rows("""SELECT substr(ts,1,7) AS month, ROUND(SUM(rain_mm),1) AS rain_mm,
+        ROUND(AVG(temperature_c),1) AS avg_temperature_c, COUNT(DISTINCT substr(ts,1,10)) AS days
+        FROM weather_history WHERE location_id=? GROUP BY month ORDER BY month DESC LIMIT 12""", args)[::-1]
+    summary["wettest_days"] = _rows("""SELECT substr(ts,1,10) AS day, ROUND(SUM(rain_mm),1) AS rain_mm
+        FROM weather_history WHERE location_id=? GROUP BY day ORDER BY SUM(rain_mm) DESC LIMIT 5""", args)
+    return summary
 
 
 def save_forecasts(items):

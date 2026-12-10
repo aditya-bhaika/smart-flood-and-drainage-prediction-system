@@ -52,7 +52,7 @@
     .chart-wrap { height: 300px; }
     #alert-list .alert-item { grid-template-columns: 40px minmax(0, 1fr); }
     #alert-list .alert-item > div:nth-child(3) { grid-column: 2; justify-self: start; }
-    .chart-summary { gap: var(--sp-2); }
+    .chart-summary { grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
     .stat-value { font-size: 17px; }
     .stat-value small { display: block; }
     .forecast-chart { gap: 2px; }

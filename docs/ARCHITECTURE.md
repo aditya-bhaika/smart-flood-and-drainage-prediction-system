@@ -15,18 +15,17 @@ Rules: API keys & device keys live on the server only. The browser only reads th
 |---|---|
 | `index.html` | page markup |
 | `css/` | one file per UI area (base, layout, metrics, panels, chart, meter, alerts, systems, utilities, responsive) |
-| `js/config.js` | **switch `dataMode` between `"demo"` and `"api"` here** |
-| `js/data/` | schema, demo fixtures, api client, `data-service.js` (the only data entry point) |
+| `js/config.js` | default place and alert thresholds |
+| `js/data/` | schema, api client, `data-service.js` (the only data entry point) |
 | `js/ui/` | chart (bar graph), meter, alerts, toast, render |
 | `js/app.js` | event wiring / startup |
 | `server/` | Python API: `server.py`, `store.py`, `dashboard_builder.py`, `adapters/{esp32,weather,openmeteo}.py`, `predictor.py`, `notify.py` (see `API_INTEGRATION.md`) |
 | `firmware/esp32_rain_gauge/` | ESP32 Arduino sketch (+ `secrets.example.h`) |
-| `data/sample/` | sample payload; `data/current.db` is created at runtime (git-ignored) |
+| `data/` | `current.db` is created at runtime (git-ignored) |
 | `_original/` | the original single-file dashboard, untouched |
 
 ## Run
-- Demo only: open `index.html`.
-- With API: `ESP32_DEVICE_KEY=secret python3 server/server.py`, set `dataMode: "api"` in `js/config.js`, open http://localhost:8000.
+- Run `python3 server/server.py` and open http://localhost:8000.
 
 ## TODO checklist (in order)
 1. [ ] Build the sensor; flash firmware; set `ESP32_DEVICE_KEY`; confirm rows arrive in `data/current.db`.

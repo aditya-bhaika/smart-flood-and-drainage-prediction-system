@@ -69,7 +69,6 @@
         const alerts = Current.state.data.alerts;
         alerts.filter(a => ids === "all" || ids.includes(a.id)).forEach(a => {
             a.acknowledged = true;
-            if (Current.CONFIG.dataMode === "api") Current.api.acknowledgeAlert(a.id).catch(console.error);
         });
         Current.renderAlerts(alerts);
         Current.syncSegmented(document.querySelector("[data-filter]").parentElement); // counts change widths

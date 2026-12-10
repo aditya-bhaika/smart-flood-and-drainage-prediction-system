@@ -3,23 +3,43 @@
     const {$, showToast, state} = Current;
     let autoTimer;
 
-    const acknowledged = new Set(); // "location/alert id": survives demo regeneration and station switches
+    const acknowledged = new Set(); // alert ids (they include the place), kept across refreshes
     let request = 0;
 
     async function load(options) {
-        const mine = ++request, location = state.locationId;
-        const data = await Current.loadDashboardData(location);
+        const mine = ++request, place = state.place;
+        $("chart-place").textContent = `Loading ${place.name}…`;
+        $("rainfall").setAttribute("aria-busy", "true");
+        let data;
+        try {
+            data = await Current.loadDashboardData(place);
+        } catch (error) {
+            if (mine !== request) return null;
+            $("rainfall").removeAttribute("aria-busy");
+            // never leave old figures looking like they belong to the new place
+            $("chart-place").textContent = `Could not load ${place.name}.` +
+                (state.data ? ` Still showing ${state.data.place.name}.` : "");
+            throw error;
+        }
         if (mine !== request) return null; // a newer request replaced this one
-        (state.data?.alerts || []).filter(a => a.acknowledged).forEach(a => acknowledged.add(`${state.data.locationId}/${a.id}`));
-        data.alerts.forEach(a => { if (acknowledged.has(`${location}/${a.id}`)) a.acknowledged = true; });
+        $("rainfall").removeAttribute("aria-busy");
+        $("chart-place").textContent = `Rainfall at ${place.name}`;
+        $("place-name").textContent = place.name; // only once the figures match the name
+        data.place = place;
+        (state.data?.alerts || []).filter(a => a.acknowledged).forEach(a => acknowledged.add(a.id));
+        data.alerts.forEach(a => { if (acknowledged.has(a.id)) a.acknowledged = true; });
         Current.renderDashboard(data, options);
         return data;
     }
 
     function failed(error) {
         console.error("Unable to load dashboard data:", error);
-        if (!state.data) $("alert-list").innerHTML = Current.emptyState("Dashboard data could not be loaded. Please refresh to try again.", "triangle");
-        showToast("Could not load dashboard data. Please try again.", "triangle");
+        const message = window.location.protocol === "file:"
+            ? "Start the server (python3 server/server.py) and open http://localhost:8000 to see live data."
+            : "Could not load live weather. Check your internet connection and refresh.";
+        $("footer-updated").textContent = message;
+        if (!state.data) $("alert-list").innerHTML = Current.emptyState(message, "triangle");
+        showToast(message, "triangle");
     }
 
     async function refresh({announce = true} = {}) {
@@ -28,7 +48,7 @@
         button.classList.add("spinning");
         try {
             const data = await load();
-            if (data && announce) showToast(data.sourceMode === "demo" ? "Demo data refreshed." : "Dashboard data updated.");
+            if (data && announce) showToast("Live data updated.");
         } catch (error) {
             failed(error);
         } finally {
@@ -37,46 +57,12 @@
         }
     }
 
-    // Storm simulator (demo data only)
-    const PRESETS = {calm: 8, storm: 42, surge: 68};
-    function showSimulation(preset, mm) {
-        document.querySelectorAll("[data-sim-preset]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.simPreset === preset)));
-        $("sim-slider").value = mm;
-        $("sim-mm").textContent = `${Number(mm).toFixed(1)} mm`;
-        Current.syncSegmented($("sim-presets"));
-        const thumb = $("sim-presets").querySelector(".seg-thumb");
-        if (thumb) thumb.hidden = preset === "custom";
-    }
-    const stationRain = () => (Current.DEMO_STATIONS[state.locationId] || Current.DEMO_DATA).rainfallTodayMm;
-    function simulate(preset, mm, options) {
-        state.simulation = preset === "default" ? null : {preset, rainfallMm: Number(mm)};
-        showSimulation(preset, mm);
-        return load(options).catch(failed);
-    }
-    function toggleSimulator() {
-        if (Current.CONFIG.dataMode === "api") return showToast("The simulator is only available in demo mode.", "info");
-        const bar = $("sim-bar");
-        bar.hidden = !bar.hidden;
-        $("sim-toggle").setAttribute("aria-expanded", String(!bar.hidden));
-        if (!bar.hidden) showSimulation(state.simulation?.preset || "default", state.simulation?.rainfallMm ?? stationRain());
-    }
-    $("sim-toggle").addEventListener("click", toggleSimulator);
-    $("sim-presets").addEventListener("click", event => {
-        const preset = event.target.closest("[data-sim-preset]")?.dataset.simPreset;
-        if (preset) simulate(preset, PRESETS[preset] ?? stationRain());
-    });
-    // no pop-ups while dragging: a modal would interrupt the slider
-    $("sim-slider").addEventListener("input", e => simulate("custom", e.target.value, {popups: false, animate: false}));
-    $("sim-slider").addEventListener("change", e => simulate("custom", e.target.value, {animate: false}));
-    $("sim-reset").addEventListener("click", () => simulate("default", stationRain()));
-
     document.addEventListener("keydown", event => {
         if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
         if (event.target.closest?.("input, select, textarea") || $("alert-popup").open) return;
         const key = event.key.toLowerCase();
         if (key === "r") refresh();
         if (key === "t") $("theme-toggle").click();
-        if (key === "s") toggleSimulator();
     });
 
     // Chart period
@@ -92,7 +78,6 @@
 
     $("refresh-button").addEventListener("click", () => refresh());
     $("export-csv").addEventListener("click", () => { Current.exportChartCsv(); showToast("Chart data exported as CSV."); });
-    $("banner-close").addEventListener("click", () => { $("demo-banner").hidden = true; $("demo-banner").dataset.dismissed = "1"; });
 
     // Auto-refresh switch
     $("auto-refresh").addEventListener("click", event => {
@@ -100,16 +85,15 @@
         event.currentTarget.setAttribute("aria-checked", String(on));
         window.clearInterval(autoTimer);
         if (on) autoTimer = window.setInterval(() => refresh({announce: false}), Current.CONFIG.autoRefreshIntervalMs);
-        showToast(on ? `Auto-refresh on (every ${Current.CONFIG.autoRefreshIntervalMs / 1000}s).` : "Auto-refresh off.");
+        showToast(on ? `Auto-refresh on (every ${Current.CONFIG.autoRefreshIntervalMs / 60000} minutes).` : "Auto-refresh off.");
     });
 
-    $("location-select").addEventListener("change", event => {
-        state.locationId = event.target.value;
-        state.simulation = null;
-        showSimulation("default", stationRain());
+    // A place picked on the map drives the whole dashboard
+    document.addEventListener("current:place", event => {
+        state.place = event.detail;
+        Current.savePlace(state.place);
         Current.clearChartPin();
-        const name = event.target.selectedOptions[0].text;
-        load().then(data => data && showToast(`Showing ${name}.`)).catch(failed);
+        load().catch(failed);
     });
 
     // Alerts

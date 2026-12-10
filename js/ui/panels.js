@@ -1,47 +1,6 @@
-/* Drainage network + rain forecast panels, and the data-source status tags. */
+/* Rain forecast panel and the data-source rows. */
 (function () {
     const esc = Current.escapeHtml;
-    const openSegments = new Set(); // stays open across refreshes
-    const load = pct => pct >= 80 ? ["critical", "tag-critical", "Near capacity"] : pct >= 60 ? ["watch", "tag-watch", "Under load"] : ["", "tag-ok", "Normal"];
-
-    Current.renderDrainage = function (data) {
-        const cap = Number.isFinite(data.drainageCapacityPct) ? Math.round(data.drainageCapacityPct) : null;
-        Current.$("drain-overall").textContent = cap === null ? "–" : `${cap}%`;
-        const tag = Current.$("drain-overall-tag");
-        const [, cls, text] = cap === null ? ["", "tag-info", "No data"] : cap < 35 ? ["", "tag-critical", "Near capacity"] : cap < 60 ? ["", "tag-watch", "Under load"] : ["", "tag-ok", "Healthy"];
-        tag.className = `tag ${cls}`;
-        tag.textContent = text;
-
-        const segments = data.drainage?.segments;
-        Current.$("drain-list").innerHTML = Array.isArray(segments) && segments.length
-            ? segments.map(s => {
-                const [barCls, tagCls, label] = load(s.loadPct);
-                const open = openSegments.has(s.name);
-                const cell = (title, value) => `<div><span>${title}</span><strong>${esc(value ?? "–")}</strong></div>`;
-                return `<div class="drain-row" role="button" tabindex="0" aria-expanded="${open}" data-segment="${esc(s.name)}">
-                    <div class="drain-head"><span>${esc(s.name)}</span><span class="drain-meta"><span class="tag ${tagCls}">${label}</span>
-                        <svg class="drain-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>
-                    <div class="bar" aria-hidden="true"><span class="${barCls}" data-width="${Math.min(100, Math.max(0, s.loadPct))}"></span></div>
-                    <div class="drain-head"><small>${Math.round(s.loadPct)}% of capacity in use</small></div>
-                    <div class="drain-detail"${open ? "" : " hidden"}>${cell("Flow", s.flowLs === undefined ? undefined : `${s.flowLs} L/s`)}${cell("Valve", s.valve)}${cell("Sensor", s.sensor)}</div>
-                </div>`;
-            }).join("")
-            : Current.emptyState("Segment data isn't connected yet.", "info");
-        growBars("#drain-list .bar > span");
-    };
-
-    function toggleSegment(event) {
-        const row = event.target.closest("[data-segment]");
-        if (!row || (event.type === "keydown" && event.key !== "Enter" && event.key !== " ")) return;
-        event.preventDefault();
-        const open = row.getAttribute("aria-expanded") !== "true";
-        row.setAttribute("aria-expanded", String(open));
-        row.querySelector(".drain-detail").hidden = !open;
-        openSegments[open ? "add" : "delete"](row.dataset.segment);
-    }
-    Current.$("drain-list").addEventListener("click", toggleSegment);
-    Current.$("drain-list").addEventListener("keydown", toggleSegment);
-
     let hours = [], selectedHour = -1;
     const DROP = '<svg class="fc-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3C9.4 6.8 6.5 9.8 6.5 14a5.5 5.5 0 0 0 11 0c0-4.2-2.9-7.2-5.5-11Z" stroke="currentColor" stroke-width="2"/></svg>';
 
@@ -63,10 +22,10 @@
         const tag = Current.$("forecast-tag");
 
         if (!hours.length) {
-            chart.innerHTML = Current.emptyState("Forecast isn't connected yet.", "info");
+            chart.innerHTML = Current.emptyState("No forecast available for this place.", "info");
             chart.style.display = "block";
-            Current.$("forecast-summary").textContent = "Connect a weather provider adapter (server/adapters/weather.py) to see the forecast.";
-            tag.className = "tag tag-info"; tag.textContent = "Not connected";
+            Current.$("forecast-summary").textContent = "Try refreshing in a few minutes.";
+            tag.className = "tag tag-info"; tag.textContent = "No data";
             showHour(-1);
             return;
         }
@@ -96,20 +55,4 @@
         row.setAttribute("aria-expanded", String(open));
         row.nextElementSibling.hidden = !open;
     });
-
-    Current.renderSources = function (data) {
-        const live = data.sourceMode === "live";
-        document.querySelectorAll("[data-source-tag]").forEach(t => {
-            t.dataset.demoLabel ||= t.textContent;
-            t.className = `tag ${live ? "tag-ok" : "tag-watch"}`;
-            t.textContent = live ? "Live" : t.dataset.demoLabel;
-        });
-        Current.$("demo-banner").hidden = live || Current.$("demo-banner").dataset.dismissed === "1";
-        Current.$("chart-source").textContent = live ? "live sensor & weather readings" : "demo weather & flow readings";
-    };
-
-    function growBars(selector) {
-        requestAnimationFrame(() => requestAnimationFrame(() =>
-            document.querySelectorAll(selector).forEach(b => { b.style.width = `${b.dataset.width}%`; })));
-    }
 })();

@@ -1,5 +1,5 @@
 /* Binds a normalized payload to the DOM. Holds the current UI state. */
-Current.state = {data: null, period: "24h", locationId: Current.CONFIG.defaultLocationId};
+Current.state = {data: null, period: "12m", place: Current.savedPlace()};
 
 Current.renderDashboard = function (data, {popups = true, animate = true} = {}) {
     Current.validateDashboardData(data);
@@ -8,10 +8,8 @@ Current.renderDashboard = function (data, {popups = true, animate = true} = {}) 
 
     Current.renderMetrics(data);
     Current.renderMeter(data.rainfallTodayMm);
-    Current.renderDrainage(data);
     Current.renderForecast(data);
     Current.renderAlerts(data.alerts);
-    Current.renderSources(data);
     Current.drawChart({animate});
     Current.updateTimestamps();
     if (popups) Current.showAlertPopups(data.alerts);
@@ -29,5 +27,5 @@ Current.updateTimestamps = function () {
     if (!data) return;
     Current.$("last-reading").textContent = Current.relativeTime(data.observedAt);
     Current.$("footer-updated").textContent =
-        `Dashboard updated ${Current.formatObservedTime(data.observedAt)} · ${data.sourceMode === "demo" ? "Demo data" : "Live data"}`;
+        `Dashboard updated ${Current.formatObservedTime(data.observedAt)} · Live weather data`;
 };

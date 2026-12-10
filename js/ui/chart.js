@@ -1,4 +1,4 @@
-/* Canvas chart: rainfall (mm) and drainage flow (L/s) in stacked panels, each with its own scale.
+/* Canvas chart: rainfall (mm) and its running total in stacked panels, each with its own scale.
  * Bar / area modes, rain alert threshold, hover, keyboard and click-to-pin. */
 (function () {
     const $ = Current.$;
@@ -6,14 +6,14 @@
     const ctx = canvas.getContext("2d");
     const SERIES = [
         {key: "rain", field: "rainfallMm", title: "Rainfall · mm", name: "Rainfall", unit: "mm", color: "--chart-rain"},
-        {key: "flow", field: "drainageLs", title: "Drainage flow · L/s", name: "Drainage flow", unit: "L/s", color: "--chart-flow"}
+        {key: "total", field: "totalMm", title: "Running total · mm", name: "Running total", unit: "mm", color: "--chart-flow"}
     ];
-    const visible = {rain: true, flow: true};
+    const visible = {rain: true, total: true};
     let mode = "bar", showThreshold = false, points = [], hover = -1, pinned = -1, progress = 1, raf = 0;
 
     const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const fmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
-    const threshold = () => Current.CONFIG.rainIntervalAlertMm[Current.state.period];
+    const threshold = () => Current.CONFIG.rainIntervalAlertMm[Current.state.period] || 0; // none for 12 months
 
     function niceMax(value) {
         const base = Math.pow(10, Math.floor(Math.log10(value)));
@@ -107,25 +107,37 @@
             }
         });
 
-        const skip = Math.max(1, Math.ceil(32 / group));
+        if (!data.rainfallMm.some(v => v > 0)) {
+            ctx.font = "600 14px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillStyle = css("--muted");
+            ctx.fillText(n ? "No rain in this period" : "No data for this period", pad.left + plotW / 2, rect.height / 4);
+        }
+
+        const skip = Math.max(1, Math.ceil((Current.state.period === "24h" ? 32 : 48) / group));
         ctx.font = "11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
         data.labels.forEach((label, i) => {
             if (i % skip && i !== active) return;
             ctx.fillStyle = css(i === active ? "--ink" : "--chart-axis");
             ctx.fillText(label, x(i), rect.height - pad.bottom + 8);
         });
-        points = data.labels.map((label, i) => ({x: x(i), label, rain: data.rainfallMm[i], flow: data.drainageLs[i]}));
-        canvas.setAttribute("aria-label", `${mode === "bar" ? "Bar" : "Area"} chart of rainfall and drainage flow over the ${Current.PERIOD_LABELS[Current.state.period].toLowerCase()}.`);
+        points = data.labels.map((label, i) => ({x: x(i), label, rain: data.rainfallMm[i], total: data.totalMm[i]}));
+        canvas.setAttribute("aria-label", `${mode === "bar" ? "Bar" : "Area"} chart of rainfall over the ${Current.PERIOD_LABELS[Current.state.period].toLowerCase()}.`);
     }
 
     function updateSummary() {
         const s = currentSeries();
         const total = s.rainfallMm.reduce((a, b) => a + b, 0);
         const peak = s.rainfallMm.indexOf(Math.max(...s.rainfallMm));
-        const avg = s.drainageLs.reduce((a, b) => a + b, 0) / (s.drainageLs.length || 1);
+        const period = Current.state.period;
+        const [unit, wetLabel, wetMin] = period === "24h" ? ["hour", "Rainy 2-hour blocks", .1]
+            : period === "12m" ? ["month", "Rainy months", 1] : ["day", "Rainy days", 1];
+        const wet = s.rainfallMm.filter(v => v >= wetMin).length;
         $("stat-total").innerHTML = `${total.toFixed(1)} <small>mm</small>`;
-        $("stat-peak").innerHTML = `${Current.escapeHtml(s.labels[peak] ?? "–")} <small>· ${s.rainfallMm[peak] ?? 0} mm</small>`;
-        $("stat-flow").innerHTML = `${avg.toFixed(1)} <small>L/s</small>`;
+        $("stat-peak").innerHTML = total > 0 ? `${Current.escapeHtml(s.labels[peak])}${unit === "hour" ? ":00" : ""} <small>· ${s.rainfallMm[peak]} mm</small>` : "–";
+        $("stat-avg").innerHTML = `${(total / (unit === "hour" ? 24 : s.labels.length || 1)).toFixed(1)} <small>mm/${unit}</small>`;
+        $("stat-wet-label").textContent = wetLabel;
+        $("stat-wet").innerHTML = `${wet} <small>of ${s.labels.length}</small>`;
+        $("chart-source").textContent = Current.state.data.sources?.[period] || "–";
         $("chart-period-label").textContent = Current.PERIOD_LABELS[Current.state.period];
     }
 
@@ -172,11 +184,11 @@
 
     Current.exportChartCsv = function () {
         const s = currentSeries();
-        const rows = [["label", "rainfall_mm", "drainage_ls"], ...s.labels.map((l, i) => [l, s.rainfallMm[i], s.drainageLs[i]])];
+        const rows = [["label", "rainfall_mm", "running_total_mm"], ...s.labels.map((l, i) => [l, s.rainfallMm[i], s.totalMm[i]])];
         const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
-        link.download = `rainfall-${Current.state.locationId}-${Current.state.period}.csv`;
+        link.download = `rainfall-${Current.state.period}.csv`;
         link.click();
         URL.revokeObjectURL(link.href);
     };

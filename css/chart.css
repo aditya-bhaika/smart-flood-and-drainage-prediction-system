@@ -107,7 +107,7 @@
 
 .chart-summary {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: var(--sp-4);
     margin-top: var(--sp-5);
     padding-top: var(--sp-5);
@@ -136,3 +136,7 @@
     color: var(--muted);
     font-size: 13px;
 }
+
+/* dim the old figures while a new place is loading */
+#rainfall[aria-busy="true"] .chart-wrap,
+#rainfall[aria-busy="true"] .chart-summary { opacity: .35; transition: opacity .2s; }

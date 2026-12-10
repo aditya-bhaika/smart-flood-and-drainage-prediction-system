@@ -1,5 +1,6 @@
 .env
 data/current.db
+data/imd/
 __pycache__/
 .DS_Store
 firmware/esp32_rain_gauge/secrets.h

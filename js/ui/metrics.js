@@ -48,46 +48,19 @@
         $("spark-readout").classList.remove("visible");
     });
 
-    function barClass(el, cls) { el.className = cls || ""; }
-
     Current.renderMetrics = function (data) {
-        // Rainfall
+        // Rainfall today
         Current.animateValue($("rainfall-value"), data.rainfallTodayMm, 1);
-        sparkline(data.observations["24h"]?.rainfallMm || [], data.observations["24h"]?.labels);
-        const rainTrend = data.trends?.rainfallVsAvgPct;
-        const trendEl = $("rain-trend");
-        if (Number.isFinite(rainTrend)) {
-            trendEl.textContent = `${rainTrend >= 0 ? "↑" : "↓"} ${Math.abs(rainTrend)}%`;
-            trendEl.className = `trend ${rainTrend > 0 ? "up" : "down"}`;
-            $("rain-trend-label").textContent = "vs. daily average";
-        } else {
-            trendEl.textContent = "";
-            $("rain-trend-label").textContent = "last 24 hours";
-        }
+        sparkline(data.observations["24h"].rainfallMm, data.observations["24h"].labels);
+        $("rain-trend").textContent = "";
+        $("rain-trend-label").textContent = `${data.past24hMm} mm in the last 24 hours`;
 
-        // Drainage capacity (higher = healthier)
-        const cap = Number.isFinite(data.drainageCapacityPct) ? Math.min(100, Math.max(0, data.drainageCapacityPct)) : 0;
-        Current.animateValue($("drainage-value"), cap, 0);
-        $("drainage-bar").style.width = `${cap}%`;
-        barClass($("drainage-bar"), cap < 30 ? "critical" : cap < 50 ? "watch" : "");
-        const dTrend = data.trends?.drainageDeltaPct;
-        $("drain-trend").textContent = Number.isFinite(dTrend) ? `${dTrend >= 0 ? "↑" : "↓"} ${Math.abs(dTrend)}%` : "";
+        Current.animateValue($("next-value"), data.next24hMm, 1);
+        $("next-note").textContent = data.next24hMm > 0 ? "forecast rainfall" : "no rain forecast";
 
-        // Water level vs channel depth
-        const depth = Current.CONFIG.channelDepthM;
-        const level = Number.isFinite(data.waterLevelM) ? data.waterLevelM : 0;
-        const ratio = Math.min(1, level / depth);
-        Current.animateValue($("water-level-value"), level, 2);
-        $("water-bar").style.width = `${ratio * 100}%`;
-        barClass($("water-bar"), ratio > .75 ? "critical" : ratio > .5 ? "watch" : "");
-        const state = ratio > .75 ? ["High", "critical"] : ratio > .5 ? ["Elevated", "up"] : ["Normal", "neutral"];
-        $("water-state").textContent = state[0];
-        $("water-state").className = `trend ${state[1]}`;
-        $("water-depth-label").textContent = `of ${depth} m channel depth`;
-
-        const wave = $("water-wave-bg");
-        wave.style.setProperty("--water-fill", `${Math.round(ratio * 100)}%`);
-        wave.className = `water-wave-bg ${ratio > .75 ? "critical" : ratio > .5 ? "watch" : ""}`;
+        const month = data.observations["30d"].rainfallMm;
+        Current.animateValue($("month-value"), month.reduce((a, b) => a + b, 0), 1);
+        $("month-note").textContent = `${month.filter(v => v >= 1).length} rainy days`;
 
         // Flood risk
         const risk = Current.RISK_LEVELS.includes(data.floodRisk) ? data.floodRisk : "Low";

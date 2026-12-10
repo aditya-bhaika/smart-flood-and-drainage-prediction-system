@@ -1,26 +1,26 @@
 # Data contract
 
-The dashboard UI only understands **one** JSON shape. Every source (ESP32, weather API, history DB, demo
-fixtures) is converted to it **on the server**, so UI code never changes when a source is added.
+The dashboard reads **one** JSON shape from `GET /api/dashboard?lat=&lon=`, built in
+`server/dashboard_builder.py`. Past rainfall in India comes from IMD; today and the forecast from Open-Meteo.
+A `sources` object names the source of each chart period.
 
 ```jsonc
 {
-  "observedAt": "2026-12-02T10:00:00Z",   // newest reading time
-  "sourceMode": "demo" | "live",
-  "locationId": "station-01",
-  "rainfallTodayMm": 18.6,                // since local midnight
-  "drainageCapacityPct": 82,              // 0–100
-  "waterLevelM": 0.42,
-  "floodRisk": "Low" | "Moderate" | "High" | "Severe",
-  "observations": {                       // arrays in each period must be equal length
-    "24h": { "labels": ["00","02"], "rainfallMm": [0.2,0], "drainageLs": [16,15] },
-    "7d":  { ... }, "30d": { ... }
+  "observedAt": "2026-12-10T05:30:00+00:00",
+  "rainfallTodayMm": 1.2,                 // since local midnight at the place
+  "past24hMm": 3.4,
+  "next24hMm": 0.0,                       // forecast
+  "floodRisk": "Low" | "Moderate" | "High" | "Severe",   // from rainfall only
+  "observations": {                       // arrays in each period are equal length
+    "24h": { "labels": ["00","02"], "rainfallMm": [0.2,0], "totalMm": [0.2,0.2] },
+    "7d":  { ... }, "30d": { ... }, "12m": { ... }
   },
-  "alerts": [ { "id": "x", "severity": "info|warning|critical", "title": "", "description": "", "time": "12 minutes ago" } ]
+  "forecast": { "hourly": [ { "label": "14:00", "rainfallMm": 0, "probabilityPct": 5 } ] },
+  "alerts": [ { "id": "x", "severity": "info|warning|critical", "title": "", "description": "", "time": "" } ]
 }
 ```
 
-Reference sample: `data/sample/dashboard.json`. Client-side check: `js/data/schema.js`.
+Client-side check: `js/data/schema.js`.
 
 ## Internal reading (server ↔ DB)
 `{location_id, ts, rain_mm, water_level_m, flow_ls, source}` where `source` is `esp32` | `weather` | `import`.
@@ -29,6 +29,6 @@ Reference sample: `data/sample/dashboard.json`. Client-side check: `js/data/sche
 ## API
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/dashboard?location=ID` | normalized payload above |
+| GET | `/api/dashboard?lat=&lon=` | payload above |
 | POST | `/api/readings` | ESP32 upload, header `X-Device-Key` |
 | POST | `/api/alerts/ID/ack` | acknowledge alert (stub) |

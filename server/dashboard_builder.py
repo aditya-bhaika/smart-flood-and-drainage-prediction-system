@@ -1,57 +1,88 @@
-"""Builds the normalized dashboard payload (docs/DATA_CONTRACT.md) from stored readings.
-If a location has no readings yet, falls back to data/sample/dashboard.json (sourceMode "demo")."""
-import json
-import os
-from datetime import datetime, timedelta, timezone
+"""Builds the dashboard payload (docs/DATA_CONTRACT.md) for any point.
+Inside India, past days and months come from IMD. Today, the last 24 hours and the forecast
+come from Open-Meteo, because IMD's open data is daily and ends yesterday."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
 
-import store
+import point_report
+from adapters import imd, openmeteo, sachet
 
-SAMPLE = os.path.join(os.path.dirname(__file__), "..", "data", "sample", "dashboard.json")
-FLOOD_RISK = [(60, "Severe"), (40, "High"), (20, "Moderate"), (0, "Low")]  # daily mm → label; tune with real data
-
-
-def _bucket(readings, start, hours_per_bucket, count, label_fn):
-    rain, flow, counts = [0.0] * count, [0.0] * count, [0] * count
-    for r in readings:
-        i = int((datetime.fromisoformat(r["ts"].replace("Z", "+00:00")) - start).total_seconds() // (3600 * hours_per_bucket))
-        if 0 <= i < count:
-            rain[i] += r["rain_mm"]
-            if r["flow_ls"] is not None:
-                flow[i] += r["flow_ls"]; counts[i] += 1
-    flow = [round(f / c, 1) if c else 0 for f, c in zip(flow, counts)]
-    labels = [label_fn(start + timedelta(hours=hours_per_bucket * i)) for i in range(count)]
-    return {"labels": labels, "rainfallMm": [round(x, 1) for x in rain], "drainageLs": flow}
+RISK = {"none": "Low", "watch": "Moderate", "warning": "High", "severe": "Severe"}
+SEVERITY = {"watch": "warning", "warning": "warning", "severe": "critical"}
+OFFICIAL_SEVERITY = {"red": "critical", "orange": "warning", "yellow": "warning"}
+OFFICIAL_RISK = {"red": "Severe", "orange": "High", "yellow": "Moderate"}
+ORDER = ["Low", "Moderate", "High", "Severe"]
 
 
-def build(location_id: str) -> dict:
-    now = datetime.now(timezone.utc)
-    month = store.readings_since(location_id, (now - timedelta(days=30)).isoformat())
-    if not month:
-        with open(SAMPLE, encoding="utf-8") as f:
-            data = json.load(f)
-        data.update(observedAt=now.isoformat(), locationId=location_id, sourceMode="demo")
-        return data
+def _series(labels, rain):
+    rain = [round(x, 1) for x in rain]
+    total, running = 0, []
+    for x in rain:
+        total += x
+        running.append(round(total, 1))
+    return {"labels": labels, "rainfallMm": rain, "totalMm": running}
 
-    # "today" starts at the server's local midnight, expressed in UTC to match stored timestamps
-    midnight = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-    today = sum(r["rain_mm"] for r in month if r["ts"] >= midnight.isoformat())
-    last = month[-1]
-    # TODO: replace thresholds with a trained model / hydraulic calc. Placeholder logic only.
-    risk = next(label for limit, label in FLOOD_RISK if today >= limit)
-    # API-INTEGRATION [DASHBOARD-DATA]: add "forecast" (store.upcoming_forecast), stored alerts
-    # (store.recent_alerts, instead of the placeholder below) and "drainage" segments.
+
+def build(latitude: float, longitude: float) -> dict:
+    with ThreadPoolExecutor(3) as pool:  # fetch from all sources at once
+        jobs = [pool.submit(f, latitude, longitude) for f in
+                (openmeteo.fetch_timeline, point_report.last_12_months, sachet.warnings)]
+    weather, (monthly, monthly_source), official = [job.result() for job in jobs]
+    now = weather["now"]  # "YYYY-MM-DDTHH:MM", local to the point
+    # each hourly value is the rain that fell in the hour ending at its time
+    past = [h for h in weather["hours"] if h["time"] <= now]
+    ahead = [h for h in weather["hours"] if h["time"] > now]
+
+    today = date.fromisoformat(now[:10])
+    daily = {}
+    for h in past:
+        day = (datetime.fromisoformat(h["time"]) - timedelta(hours=1)).date()
+        daily[day] = daily.get(day, 0) + h["rain_mm"]
+    days = [today - timedelta(days=n) for n in range(29, -1, -1)]
+    rain = [daily.get(d, 0) for d in days]
+    history_source, history_days = point_report.MODEL_SOURCE, days
+    imd_rain = imd.daily_rain(latitude, longitude, today - timedelta(days=31), today - timedelta(days=1))
+    if imd_rain:
+        history_source = point_report.IMD_SOURCE
+        history_days = sorted(imd_rain)[-30:]
+        rain = [imd_rain[d] for d in history_days]
+
+    last24 = past[-24:]
+    pairs = [last24[i:i + 2] for i in range(0, len(last24), 2)]
+    past_mm = round(sum(h["rain_mm"] for h in last24), 1)
+    next_mm = round(sum(h["rain_mm"] for h in ahead[:24]), 1)
+    alert = point_report.alert_for(past_mm, next_mm)
+    # an official flood or rain warning can only raise the risk shown, never lower it
+    risk = max([RISK[alert["level"]]] + [OFFICIAL_RISK.get(w["color"], "Low") for w in official["alerts"] if w["flood"]],
+               key=ORDER.index)
+    alerts = [{"id": f"ndma-{w['id']}", "severity": OFFICIAL_SEVERITY.get(w["color"], "info"),
+               "title": f"Official warning: {w['event']}", "description": w["message"],
+               "time": f"{w['issuer']} · valid until {datetime.fromisoformat(w['ends']):%d %b, %H:%M} IST"}
+              for w in official["alerts"]]
+    if alert["level"] != "none":
+        alerts.append({"id": f"rain-{alert['level']}-{latitude:.3f},{longitude:.3f}", "severity": SEVERITY[alert["level"]],
+                       "title": f"Rain estimate · {alert['title']}", "description": alert["message"],
+                       "time": "Estimated from the forecast, not an official warning"})
+    if official["status"] in ("unavailable", "partial"):
+        alerts.append({"id": "ndma-unavailable", "severity": "info", "title": "Official warnings could not be fully checked",
+                       "description": "Check sachet.ndma.gov.in directly.", "time": "just now"})
+
     return {
-        "observedAt": last["ts"], "sourceMode": "live", "locationId": location_id,
-        "rainfallTodayMm": round(today, 1),
-        "drainageCapacityPct": 100,           # TODO: derive from water level / channel depth
-        "waterLevelM": last["water_level_m"] or 0,
+        "observedAt": datetime.now(timezone.utc).isoformat(),
+        "rainfallTodayMm": round(daily.get(today, 0), 1),
+        "past24hMm": past_mm,
+        "next24hMm": next_mm,
         "floodRisk": risk,
+        "officialStatus": official["status"],
+        "sources": {"24h": point_report.MODEL_SOURCE, "7d": history_source, "30d": history_source, "12m": monthly_source},
         "observations": {
-            "24h": _bucket(month, now - timedelta(hours=24), 2, 12, lambda d: d.astimezone().strftime("%H")),
-            "7d": _bucket(month, now - timedelta(days=7), 24, 7, lambda d: d.astimezone().strftime("%a")),
-            "30d": _bucket(month, now - timedelta(days=30), 120, 6, lambda d: d.astimezone().strftime("%d %b")),
+            "12m": _series([date.fromisoformat(m["month"] + "-01").strftime("%b %y") for m in monthly],
+                           [m["rain_mm"] for m in monthly]),
+            "24h": _series([p[0]["time"][11:13] for p in pairs], [sum(h["rain_mm"] for h in p) for p in pairs]),
+            "7d": _series([d.strftime("%a") for d in history_days[-7:]], rain[-7:]),
+            "30d": _series([f"{d.day} {d:%b}" for d in history_days], rain),
         },
-        "alerts": ([{"id": "rain-high", "severity": "critical" if risk in ("High", "Severe") else "warning",
-                     "title": f"{risk} flood risk", "description": f"{round(today, 1)} mm of rain recorded today.",
-                     "time": "just now"}] if risk != "Low" else []),
+        "forecast": {"hourly": [{"label": h["time"][11:16], "rainfallMm": round(h["rain_mm"], 1),
+                                 "probabilityPct": h["probability_pct"] or 0} for h in ahead[:6]]},
+        "alerts": alerts,
     }

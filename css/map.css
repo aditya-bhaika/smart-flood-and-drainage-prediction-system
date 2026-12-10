@@ -1,0 +1,27 @@
+/* ───────────── Alert map ───────────── */
+.map-search { display: flex; gap: var(--sp-2); }
+.map-search input { min-width: 0; width: 220px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.map-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
+/* isolation keeps Leaflet's z-indexes below the sticky top bar */
+.alert-map { isolation: isolate; height: 560px; border-radius: var(--radius-sm); background: var(--surface-2); cursor: crosshair; }
+.map-hint { color: var(--muted); font-size: 14px; }
+.map-hint a, .map-alert a { text-decoration: underline; }
+.area-heading.map-first { margin-top: 0; }
+.map-alert { overflow-wrap: anywhere; }
+.map-place { margin: 0 0 var(--sp-3); font-size: 16px; overflow-wrap: anywhere; }
+.map-alert { margin-bottom: var(--sp-4); padding: var(--sp-4); border-left: 4px solid var(--teal); border-radius: var(--radius-sm); background: var(--teal-soft); }
+.map-alert p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.map-alert[data-level="watch"] { border-color: var(--amber); background: var(--amber-soft); }
+.map-alert[data-level="warning"] { border-color: var(--orange); background: var(--orange-soft); }
+.map-alert[data-level="severe"] { border-color: var(--red); background: var(--red-soft); }
+.map-legend { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-3); color: var(--muted); font-size: 12px; }
+.map-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--teal); }
+.map-legend .watch::before { background: var(--amber); }
+.map-legend .warning::before { background: var(--orange); }
+.map-legend .severe::before { background: var(--red); }
+
+@media (max-width: 900px) {
+    .map-grid { grid-template-columns: 1fr; }
+    .alert-map { height: 360px; }
+    .map-search, .map-search input { width: 100%; }
+}
