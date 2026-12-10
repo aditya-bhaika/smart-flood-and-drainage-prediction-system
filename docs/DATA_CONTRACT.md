@@ -30,5 +30,19 @@ Client-side check: `js/data/schema.js`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/dashboard?lat=&lon=` | payload above |
+| GET | `/api/predictions?location=station-01` | rule-based screening scores for +1, +3, +6 hours; persists each result |
 | POST | `/api/readings` | ESP32 upload, header `X-Device-Key` |
 | POST | `/api/alerts/ID/ack` | acknowledge alert (stub) |
+
+## Starter predictor
+`risk` is a 0–1 screening score, not a calibrated flood probability. The predictor combines
+24-hour ESP32 rainfall and water level with the next hours of Open-Meteo rainfall. It uses
+conservative, transparent rules until enough site data exists to train and validate a model.
+The drainage percentage is measured flow volume divided by estimated rainfall runoff volume
+over the preceding 24 hours. It is omitted (`null`) unless flow readings, catchment area, and
+runoff coefficient are available. The current firmware still has placeholder level/flow sensors.
+
+Set site values with `store.set_site_parameters(location_id, channel_depth_m=..., danger_level_m=...,
+catchment_area_m2=..., runoff_coefficient=...)`. The runoff coefficient must be between 0 and 1.
+The result is only meaningful when the rain gauge represents the configured catchment and flow
+readings are calibrated and sampled at the documented one-minute firmware interval.

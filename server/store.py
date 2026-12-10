@@ -14,7 +14,8 @@ DB_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), ".."
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS locations (
     id TEXT PRIMARY KEY, name TEXT NOT NULL,
-    latitude REAL, longitude REAL, channel_depth_m REAL, danger_level_m REAL);
+    latitude REAL, longitude REAL, channel_depth_m REAL, danger_level_m REAL,
+    catchment_area_m2 REAL, runoff_coefficient REAL);
 
 -- measured / historical observations; rain_mm is rainfall during that interval
 CREATE TABLE IF NOT EXISTS readings (
@@ -73,6 +74,11 @@ def _conn():
             conn.executescript(SCHEMA)
             if "place_name" not in [c[1] for c in conn.execute("PRAGMA table_info(locations)")]:
                 conn.execute("ALTER TABLE locations ADD COLUMN place_name TEXT")
+            columns = [c[1] for c in conn.execute("PRAGMA table_info(locations)")]
+            if "catchment_area_m2" not in columns:
+                conn.execute("ALTER TABLE locations ADD COLUMN catchment_area_m2 REAL")
+            if "runoff_coefficient" not in columns:
+                conn.execute("ALTER TABLE locations ADD COLUMN runoff_coefficient REAL")
             _ready.add(DB_PATH)
         with conn:
             yield conn
@@ -119,6 +125,16 @@ def set_coordinates(location_id: str, latitude: float, longitude: float, place_n
             c.execute("DELETE FROM weather_history WHERE location_id=?", (location_id,))
         c.execute("UPDATE locations SET latitude=?, longitude=?, place_name=? WHERE id=?",
                   (latitude, longitude, place_name or (None if moved else old["place_name"]), location_id))
+
+
+def set_site_parameters(location_id: str, *, channel_depth_m=None, danger_level_m=None,
+                        catchment_area_m2=None, runoff_coefficient=None):
+    """Set optional site calibration values used by the starter predictor."""
+    with _conn() as c:
+        c.execute("""UPDATE locations SET channel_depth_m=COALESCE(?, channel_depth_m),
+            danger_level_m=COALESCE(?, danger_level_m), catchment_area_m2=COALESCE(?, catchment_area_m2),
+            runoff_coefficient=COALESCE(?, runoff_coefficient) WHERE id=?""",
+            (channel_depth_m, danger_level_m, catchment_area_m2, runoff_coefficient, location_id))
 
 
 def save_weather(rows):

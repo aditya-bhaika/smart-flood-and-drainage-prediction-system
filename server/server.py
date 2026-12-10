@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import settings  # noqa: E402,F401  (must come first: loads server/.env)
 import dashboard_builder  # noqa: E402
 import point_report  # noqa: E402
+import predictor  # noqa: E402
 import store  # noqa: E402
 from adapters import esp32, imd, openmeteo, sachet, weather  # noqa: E402
 
@@ -79,6 +80,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, body) if body else self._json(404, {"error": "unknown location"})
         if url.path == "/api/stations":
             return self._json(200, [s for s in store.locations() if s["latitude"] is not None])
+        if url.path == "/api/predictions":
+            location_id = parse_qs(url.query).get("location", [""])[0]
+            if not location_id:
+                return self._json(400, {"error": "location is required"})
+            try:
+                predictions = predictor.predict(location_id)
+            except (OSError, ValueError, KeyError) as e:
+                print(f"Prediction failed: {type(e).__name__}: {e}", flush=True)
+                return self._json(502, {"error": "prediction unavailable"})
+            for prediction in predictions:
+                store.save_prediction(prediction)
+            return self._json(200, predictions)
         if url.path in ("/api/point", "/api/dashboard"):  # API-INTEGRATION [DASHBOARD]
             query = parse_qs(url.query)
             try:
